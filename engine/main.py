@@ -1,0 +1,158 @@
+import json
+
+import sympy as s
+
+from .core import (
+  Reader,
+  Unsupported,
+  assumptions,
+  checked,
+  invalid,
+  latex,
+  result,
+  row,
+  substitute,
+  symbol,
+  values,
+)
+from .numeric import numeric
+from .plot import graph
+from .solve import Solver
+
+
+def expression(answer, guards, proof, title="정확한 값"):
+  if invalid(answer):
+    return result("정의되지 않음", [row("", "실수 정의역 밖입니다.", status="undefined")])
+  return result(title, [row(latex(answer), "", guards, values(("", answer)))], proof)
+
+
+def differentiate(f, x, order, guards, proof):
+  if f == s.Abs(x):
+    rows = []
+    for sign in [-1, 1]:
+      v = s.Integer(sign if order == 1 else 0)
+      rows.append(row(latex(v), "도함수", guards + [("branch", sign * x > 0)], values(("", v))))
+    rows.append(row("", "미분 불가능", guards + [("branch", s.Eq(x, 0))], status="undefined"))
+    return result(
+      "도함수", rows, ["0에서 원함수 값은 0이지만 좌우 미분계수는 −1과 1로 다릅니다."]
+    )
+  df = s.diff(f, x, order)
+  if df.has(s.sign, s.DiracDelta, s.Derivative):
+    return result(
+      "미분 판정 보류",
+      [row(latex(df), "미분 불능점 미확인", guards, status="unresolved")],
+      ["절댓값 안의 식이 0이 되는 점에서 좌우 미분계수를 확인하세요."],
+    )
+  bounds = []
+  for origin, t in guards:
+    if origin == "domain" and isinstance(t, s.GreaterThan) and x in t.free_symbols:
+      bounds.append(("branch", s.Gt(t.lhs, t.rhs)))
+      proof.append("근호의 경계에서 양쪽 미분 가능성은 미확인입니다.")
+  denominator = s.denom(s.together(df))
+  if denominator.free_symbols:
+    bounds.append(("domain", s.Ne(denominator, 0)))
+  proof.append(latex(x) + " 이외의 독립 기호를 상수로 두고 " + str(order) + "회 미분했습니다.")
+  return expression(df, guards + bounds, proof, "도함수")
+
+
+def calculate(data):
+  reader = Reader()
+  op = data["op"]
+  for guard in data["inherited"]:
+    reader.guard(reader.read(guard["expr"]), guard["origin"])
+  for test in data["assume"]:
+    reader.guard(reader.read(test), "assumption")
+  variables = [symbol(k) for k in data["vars"]]
+  if op == "solve":
+    equations = [reader.read(e["args"][0]) - reader.read(e["args"][1]) for e in data["es"]]
+  else:
+    f = reader.read(data["es"][0])
+  bindings = {}
+  right = Reader()
+  for eq in data["bindings"]:
+    lhs, rhs = eq["args"]
+    bindings[reader.read(lhs)] = right.read(rhs)
+  checks = checked(reader.guards, bindings)
+  if isinstance(checks, dict):
+    return checks
+  guards, proof = checks
+  # Substitution right-hand sides live in the original environment.
+  extra = checked(right.guards, {})
+  if isinstance(extra, dict):
+    return extra
+  guards.extend(extra[0])
+  if op == "solve":
+    return Solver(equations, variables, guards).run()
+  if op == "plot":
+    return graph(f, variables[0], guards, data["plot"])
+  if op == "numeric":
+    approx = numeric(f, data["digits"], data["approx"])
+    return result(
+      "근삿값",
+      [
+        row(
+          latex(f),
+          "정확식" if not data["approx"] else "입력값",
+          guards,
+          values(("", f)),
+          approximate=approx,
+        )
+      ],
+      [
+        "끝점이 같은 값으로 반올림되는지 확인했습니다. 동점에서는 짝수를 선택합니다."
+        if approx["guaranteed"]
+        else "입력 또는 계산의 오차 구간을 보장할 수 없습니다."
+      ],
+      "numeric",
+    )
+  if op == "substitute":
+    f = substitute(f, bindings)
+    proof.append("우변을 대입 전 환경에서 읽고 동시에 대입했습니다.")
+    return expression(f, guards, proof, "대입 결과")
+  if guards:
+    f = s.refine(f, assumptions(guards))
+    for _, test in guards:
+      if isinstance(test, s.GreaterThan) and test.rhs == 0 and op != "diff":
+        f = f.xreplace({s.Abs(test.lhs): test.lhs})
+  if op == "diff":
+    return differentiate(f, variables[0], data["order"], guards, proof)
+  if op == "simplify":
+    num, den = s.fraction(f)
+    if den.free_symbols:
+      proof.append(
+        "분자 인수분해 "
+        + latex(s.factor(num))
+        + " · 원래 분모 "
+        + latex(den)
+        + " ≠ 0에서만 약분했습니다."
+      )
+    f = s.simplify(f)
+  elif op == "expand":
+    f = s.expand(f)
+  elif op == "factor":
+    f = s.factor(f)
+  return expression(
+    f,
+    guards,
+    proof,
+    {"simplify": "단순화 결과", "expand": "전개 결과", "factor": "인수분해 결과"}.get(
+      op, "정확한 값"
+    ),
+  )
+
+
+def dispatch(raw):
+  try:
+    answer = calculate(json.loads(raw))
+    return json.dumps({"state": "done", "result": answer}, allow_nan=False)
+  except (Unsupported, NotImplementedError) as err:
+    return json.dumps(
+      {"state": "unsupported", "message": str(err) or "지원 범위 밖입니다. 식을 단순화하세요."}
+    )
+  except (ValueError, TypeError, ArithmeticError) as err:
+    return json.dumps(
+      {
+        "state": "unsupported",
+        "message": "입력의 정의역이나 크기를 확인하세요. " + str(err)[:160],
+      }
+    )

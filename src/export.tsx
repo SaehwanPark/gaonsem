@@ -1,0 +1,196 @@
+import { useRef, useState } from "react";
+import { Check, Copy, Download } from "lucide-react";
+import { commands, type Cell, type Doc, type Row } from "./model";
+import { MathText, Modal } from "./shared";
+import { tex } from "./parser";
+import { expressions } from "./model";
+
+export function download(
+  name: string,
+  text: string,
+  type = "application/json",
+) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text], { type }));
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+export function formula(r: Row) {
+  const tests = r.conditions.map((c) => c.latex);
+  return (
+    r.answer + (tests.length ? " \\qquad (" + tests.join(",\\; ") + ")" : "")
+  );
+}
+export function precision(r: Row) {
+  const a = r.approximate;
+  return a
+    ? "유효 " +
+        a.digits +
+        "자리 요청 · " +
+        (a.guaranteed ? a.digits + "자리 보장" : "정확도 미확인")
+    : "";
+}
+function original(c: Cell) {
+  try {
+    return expressions(c)
+      .map((e) => tex(e))
+      .join(",\\quad ");
+  } catch {
+    return "";
+  }
+}
+export function markdown(
+  c: Cell,
+  rows = c.snapshot?.result.rows ?? [],
+  all = true,
+) {
+  if (c.kind === "text") return c.source;
+  const f = original(c);
+  const meta = [
+    commands[c.settings.op],
+    c.settings.vars.join(", "),
+    c.settings.bindings,
+    c.settings.constraints,
+    c.settings.assume,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const out = [(f ? "원식 $" + f + "$" : "원문 " + c.source) + " · " + meta];
+  if (c.approx) out.push("근사 입력 · 정확도 미확인");
+  if (c.snapshot?.stale) return out.concat("재계산 필요").join("\n\n");
+  if (c.snapshot) out.push(c.snapshot.result.title);
+  for (const r of rows) {
+    if (r.label) out.push(r.label);
+    if (formula(r)) out.push("$$\n" + formula(r) + "\n$$");
+    if (r.approximate)
+      out.push("$\\approx " + r.approximate.decimal + "$ · " + precision(r));
+    for (const cond of r.conditions.filter((x) => x.origin === "domain"))
+      out.push("원식의 정의 조건 $" + cond.latex + "$을 유지합니다.");
+  }
+  if (all && c.snapshot?.result.proof.length)
+    out.push(
+      "검산과 근거\n\n" +
+        c.snapshot.result.proof.map((t) => "- " + t).join("\n"),
+    );
+  return out.join("\n\n");
+}
+export function exportDoc(doc: Doc) {
+  return ["# " + doc.name, ...doc.cells.map((c) => markdown(c))].join(
+    "\n\n---\n\n",
+  );
+}
+export type Selection = { c: Cell; r?: Row };
+export function CopyDialog({
+  selection,
+  close,
+}: {
+  selection: Selection;
+  close: () => void;
+}) {
+  const [mode, setMode] = useState("Markdown");
+  const [status, setStatus] = useState("");
+  const box = useRef<HTMLDivElement>(null);
+  const { c, r } = selection;
+  const rows = r ? [r] : (c.snapshot?.result.rows ?? []);
+  const plain =
+    mode === "Markdown"
+      ? markdown(c, rows, !r)
+      : rows
+          .map((x) =>
+            [
+              x.label ? "\\text{" + x.label + "}" : "",
+              formula(x),
+              x.approximate
+                ? "\\approx " +
+                  x.approximate.decimal +
+                  "\\quad \\text{" +
+                  precision(x) +
+                  "}"
+                : "",
+            ]
+              .filter(Boolean)
+              .join("\\quad "),
+          )
+          .join("\n");
+  async function copy() {
+    try {
+      if (mode === "렌더링" && box.current) {
+        const html = box.current.innerHTML;
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            "text/html": new Blob([html], { type: "text/html" }),
+            "text/plain": new Blob([plain], { type: "text/plain" }),
+          }),
+        ]);
+      } else await navigator.clipboard.writeText(plain);
+      setStatus("복사했습니다.");
+    } catch {
+      setStatus("복사 권한을 확인하거나 내용을 직접 선택하세요.");
+    }
+  }
+  return (
+    <Modal title={r ? "선택한 답 복사" : "전체 복사"} close={close}>
+      <div className="tabs">
+        {["Markdown", "LaTeX", "렌더링"].map((m) => (
+          <button
+            type="button"
+            key={m}
+            aria-pressed={m === mode}
+            onClick={() => {
+              setMode(m);
+              setStatus("");
+            }}
+          >
+            {m}
+          </button>
+        ))}
+      </div>
+      {mode === "렌더링" ? (
+        <div className="preview" ref={box}>
+          {rows.map((x) => (
+            <div key={x.id}>
+              {x.label}
+              <MathText text={formula(x)} block />
+              {x.approximate && (
+                <>
+                  ≈ {x.approximate.decimal} · {precision(x)}
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <textarea
+          aria-label="복사 미리보기"
+          className="preview"
+          readOnly
+          value={plain}
+        />
+      )}
+      <div className="bar">
+        <span role="status">{status}</span>
+        <button type="button" className="primary" onClick={copy}>
+          {status === "복사했습니다." ? <Check /> : <Copy />}복사하기
+        </button>
+      </div>
+    </Modal>
+  );
+}
+export function ExportDialog({ doc, close }: { doc: Doc; close: () => void }) {
+  return (
+    <Modal title="문서 내보내기" close={close}>
+      <textarea className="preview" readOnly value={exportDoc(doc)} />
+      <button
+        type="button"
+        className="primary"
+        onClick={() =>
+          download(doc.name + ".md", exportDoc(doc), "text/markdown")
+        }
+      >
+        <Download />
+        Markdown 다운로드
+      </button>
+    </Modal>
+  );
+}

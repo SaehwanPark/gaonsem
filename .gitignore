@@ -1,0 +1,11 @@
+node_modules/
+dist/
+public/runtime/
+public/fonts/
+.venv/
+__pycache__/
+.ruff_cache/
+.pytest_cache/
+test-results/
+playwright-report/
+.DS_Store

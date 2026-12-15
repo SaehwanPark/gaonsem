@@ -1,0 +1,363 @@
+export type Expr = {
+  op: string;
+  args: Expr[];
+  value: string;
+  start: number;
+  end: number;
+};
+export class Diagnostic extends Error {
+  constructor(
+    message: string,
+    readonly start = 0,
+    readonly end = start + 1,
+    readonly field = "source",
+  ) {
+    super(message);
+  }
+}
+const greek =
+  "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega".split(
+    " ",
+  );
+const aliases = new Map(
+  Object.entries({
+    "\\cdot": "*",
+    "\\times": "*",
+    "·": "*",
+    "×": "*",
+    "−": "-",
+    "÷": "/",
+    "\\div": "/",
+    "\\le": "<=",
+    "\\leq": "<=",
+    "≤": "<=",
+    "\\ge": ">=",
+    "\\geq": ">=",
+    "≥": ">=",
+    "≠": "!=",
+    "\\ne": "!=",
+    "\\neq": "!=",
+    "\\dfrac": "frac",
+    "\\tfrac": "frac",
+    "\\frac": "frac",
+    "\\sqrt": "sqrt",
+    "√": "sqrt",
+    "\\lvert": "|",
+    "\\rvert": "|",
+    "\\vert": "|",
+    "\\lVert": "‖",
+    "\\rVert": "‖",
+    "\\|": "‖",
+    "||": "‖",
+    "\\in": "in",
+    "∈": "in",
+    "\\mathbb{Z}": "ℤ",
+    Z: "Z",
+    "\\exponentialE": "e",
+  }),
+);
+for (const [i, c] of [..."αβγδεζηθικλμνξοπρστυφχψω"].entries()) {
+  const name = greek[i];
+  aliases.set(c, name);
+  aliases.set("\\" + name, name);
+  if (name.length > 1) aliases.set(name, name);
+}
+const funcs = ["sqrt", "sin", "cos", "ln", "log", "exp", "abs"];
+for (const f of funcs) aliases.set("\\" + f, f);
+const tokenRe =
+  /\s+|\\(?:left|right|,|;|!|quad| )|\\mathbb\{Z\}|\\[a-zA-Z]+|\\\||\d+(?:\.\d+)?|\.\d+|sqrt|sin|cos|exp|abs|log|ln|lambda|alpha|beta|gamma|theta|<=|>=|!=|\|\||./gsu;
+type Token = { text: string; start: number; end: number };
+function tokenize(s: string) {
+  if (s.length > 4096)
+    throw new Diagnostic("한 수식은 4096자까지 입력할 수 있습니다.", 4096);
+  const tokens: Token[] = [];
+  for (const m of s.matchAll(tokenRe)) {
+    const raw = m[0];
+    if (/^\s|^\\(left|right|,|;|!|quad| )$/.test(raw)) continue;
+    tokens.push({
+      text: aliases.get(raw) ?? raw,
+      start: m.index,
+      end: m.index + raw.length,
+    });
+  }
+  tokens.push({ text: "", start: s.length, end: s.length });
+  return tokens;
+}
+const symbol = (t: string) => /^[a-zA-Z]$/.test(t) || greek.includes(t);
+const numeric = (t: string) => /^[.\d]/.test(t);
+const relations = ["=", "!=", "<", ">", "<=", ">=", "in"];
+function node(
+  op: string,
+  args: Expr[],
+  start: number,
+  end: number,
+  value = "",
+): Expr {
+  return { op, args, start, end, value };
+}
+function binary(op: string, a: Expr, b: Expr) {
+  return node(op, [a, b], a.start, b.end);
+}
+export function parse(source: string, field = "source"): Expr {
+  try {
+    return read(source);
+  } catch (e) {
+    if (e instanceof Diagnostic)
+      throw new Diagnostic(e.message, e.start, e.end, field);
+    if (e instanceof RangeError)
+      throw new Diagnostic("수식이 너무 깊습니다.", 0, source.length, field);
+    throw e;
+  }
+}
+function read(source: string) {
+  const tokens = tokenize(source);
+  let i = 0;
+  const peek = () => tokens[i].text;
+  const take = () => tokens[i++];
+  const eat = (t: string) => peek() === t && !!take();
+  function fail(message: string, token = tokens[i]): never {
+    throw new Diagnostic(message, token.start, token.end);
+  }
+  function expect(t: string) {
+    if (!eat(t)) fail(t + " 기호가 필요합니다.");
+  }
+  function group(open: string, close: string, empty?: string) {
+    const start = tokens[i].start;
+    expect(open);
+    if (empty && (!peek() || peek() === close)) fail(empty);
+    const e = sum();
+    expect(close);
+    return { ...e, start, end: tokens[i - 1].end };
+  }
+  function index() {
+    const brace = eat("{");
+    if (!/^\d+$/.test(peek())) fail("숫자 첨자가 필요합니다.");
+    const value = take().text;
+    if (brace) expect("}");
+    return value;
+  }
+  function primary(): Expr {
+    const { text: t, start, end } = tokens[i];
+    if (t === "(" || t === "{") return group(t, t === "(" ? ")" : "}");
+    if (numeric(t)) {
+      if (t === ".") fail("소수점 뒤에 숫자가 필요합니다.");
+      take();
+      return node("num", [], start, end, t);
+    }
+    if (symbol(t)) {
+      take();
+      const name = t + (eat("_") ? "_" + index() : "");
+      return node("sym", [], start, tokens[i - 1].end, name);
+    }
+    if (t === "frac") {
+      take();
+      const a = group("{", "}", "분자를 입력하세요.");
+      const b = group("{", "}", "분모와 닫는 중괄호가 필요합니다.");
+      return node("/", [a, b], start, b.end);
+    }
+    if (funcs.includes(t)) {
+      take();
+      const arg =
+        t === "sqrt" && peek() === "{" ? group("{", "}") : group("(", ")");
+      return node(t === "log" ? "ln" : t, [arg], start, arg.end);
+    }
+    if (t === "|" || t === "‖") {
+      const arg = group(t, t);
+      if (t === "‖" && eat("_")) {
+        const brace = eat("{");
+        if (!eat("F") && !eat("2")) fail("2 또는 F 노름을 선택하세요.");
+        if (brace) expect("}");
+      }
+      return node(t === "|" ? "abs" : "norm", [arg], start, tokens[i - 1].end);
+    }
+    if (eat("[")) {
+      const values: Expr[] = [];
+      let cols = 0;
+      do {
+        const offset = values.length;
+        do {
+          values.push(sum());
+        } while (eat(","));
+        if (cols && cols !== values.length - offset)
+          fail("행마다 열 수가 같아야 합니다.");
+        cols = values.length - offset;
+      } while (eat(";"));
+      expect("]");
+      return node("matrix", values, start, tokens[i - 1].end, String(cols));
+    }
+    fail(t ? "지원하지 않는 표기 " + t + "입니다." : "수식이 필요합니다.");
+  }
+  function power() {
+    const base = primary();
+    if (!eat("^")) return base;
+    if (
+      peek() === "T" ||
+      (peek() === "{" &&
+        tokens[i + 1].text === "T" &&
+        tokens[i + 2]?.text === "}")
+    ) {
+      if (eat("{")) {
+        take();
+        take();
+      } else take();
+      return node("transpose", [base], base.start, tokens[i - 1].end);
+    }
+    const n = unary();
+    if (!isInteger(n)) fail("정수 지수만 지원합니다.", nAsToken(n));
+    return binary("^", base, n);
+  }
+  function nAsToken(n: Expr) {
+    return { ...n, text: n.value };
+  }
+  function isInteger(x: Expr): boolean {
+    return x.op === "num"
+      ? /^\d+$/.test(x.value)
+      : x.op === "neg" && isInteger(x.args[0]);
+  }
+  function unary(): Expr {
+    const { start } = tokens[i];
+    if (eat("+")) return unary();
+    if (eat("-")) {
+      const arg = unary();
+      return node("neg", [arg], start, arg.end);
+    }
+    return power();
+  }
+  function product() {
+    let e = unary();
+    let openDivision = false;
+    while (true) {
+      const t = peek();
+      if (t === "*" || t === "/") {
+        take();
+        openDivision = t === "/" && !["(", "{"].includes(peek());
+        e = binary(t, e, unary());
+      } else if (
+        symbol(t) ||
+        funcs.includes(t) ||
+        ["(", "frac", "["].includes(t)
+      ) {
+        if (openDivision)
+          fail("어디까지 분모인가요? (1/2)x 또는 1/(2x)처럼 괄호를 넣으세요.");
+        e = binary("*", e, unary());
+      } else return e;
+    }
+  }
+  function sum() {
+    let e = product();
+    while (peek() === "+" || peek() === "-")
+      e = binary(take().text, e, product());
+    return e;
+  }
+  let a = sum();
+  const checks: Expr[] = [];
+  while (relations.includes(peek())) {
+    const op = take().text;
+    if (op === "in") {
+      if (!eat("ℤ") && !eat("Z")) fail("정수 집합 ℤ를 입력하세요.");
+      checks.push(node("integer", [a], a.start, tokens[i - 1].end));
+      break;
+    }
+    const b = sum();
+    checks.push(binary(op, a, b));
+    a = b;
+  }
+  if (peek()) fail("예상하지 못한 기호 " + peek() + "입니다.");
+  const result =
+    checks.length > 1
+      ? node("and", checks, 0, source.length)
+      : (checks[0] ?? a);
+  function depth(e: Expr, n: number) {
+    if (n > 64) fail("수식을 64단계 이하로 나누세요.", nAsToken(e));
+    for (const child of e.args) depth(child, n + 1);
+  }
+  depth(result, 0);
+  return result;
+}
+export function items(e: Expr): Expr[] {
+  return e.op === "and" ? e.args : [e];
+}
+export function isCondition(e: Expr) {
+  return relations.includes(e.op) || e.op === "integer";
+}
+export function names(es: Expr[]) {
+  const set = new Set<string>();
+  function visit(e: Expr) {
+    if (e.op === "sym") set.add(e.value);
+    e.args.forEach(visit);
+  }
+  es.forEach(visit);
+  return [...set];
+}
+export function display(name: string) {
+  const [base, index] = name.split("_");
+  return (
+    (greek.includes(base) ? "\\" + base + " " : base) +
+    (index ? "_{" + index + "}" : "")
+  );
+}
+export function tex(e: Expr, parent = 0): string {
+  const {
+    op,
+    args: [a, b],
+    value,
+  } = e;
+  const p = isCondition(e)
+    ? 0
+    : ((
+        {
+          "+": 1,
+          "-": 1,
+          "*": 2,
+          "/": 2,
+          neg: 3,
+          "^": 4,
+          transpose: 4,
+        } as Record<string, number>
+      )[op] ?? 5);
+  let out = "";
+  switch (op) {
+    case "num":
+      return value;
+    case "sym":
+      return display(value);
+    case "/":
+      return "\\frac{" + tex(a) + "}{" + tex(b) + "}";
+    case "^":
+      out = "{" + tex(a, 5) + "}^{" + tex(b) + "}";
+      break;
+    case "neg":
+      out = "-" + tex(a, p);
+      break;
+    case "sqrt":
+      return "\\sqrt{" + tex(a) + "}";
+    case "abs":
+      return "\\left|" + tex(a) + "\\right|";
+    case "norm":
+      return "\\left\\|" + tex(a) + "\\right\\|";
+    case "transpose":
+      out = tex(a, p) + "^T";
+      break;
+    case "matrix":
+      return (
+        "\\begin{pmatrix}" +
+        e.args
+          .map((x, i) => (i ? (i % Number(value) ? "&" : "\\\\") : "") + tex(x))
+          .join("") +
+        "\\end{pmatrix}"
+      );
+    case "integer":
+      return tex(a) + "\\in\\mathbb{Z}";
+    case "and":
+      return e.args.map((x) => tex(x)).join(",\\;");
+    default:
+      if (funcs.includes(op))
+        return "\\" + op + "\\left(" + tex(a) + "\\right)";
+      out =
+        tex(a, p) +
+        ({ "*": "\\cdot ", "!=": "\\ne ", "<=": "\\le ", ">=": "\\ge " }[op] ??
+          op) +
+        tex(b, p + Number(op === "-"));
+  }
+  return p < parent ? "\\left(" + out + "\\right)" : out;
+}

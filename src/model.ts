@@ -1,0 +1,537 @@
+import { z } from "zod";
+import {
+  parse,
+  type Expr,
+  names,
+  items,
+  Diagnostic,
+  isCondition,
+  display,
+} from "./parser";
+export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.1";
+export const commands = {
+  exact: "정확히 계산",
+  simplify: "단순화",
+  expand: "전개",
+  factor: "인수분해",
+  substitute: "대입",
+  diff: "미분",
+  solve: "방정식 풀기",
+  numeric: "근삿값",
+  plot: "그래프",
+} as const;
+export type Op = keyof typeof commands;
+const str = z.string().max(16384);
+const id = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
+const condition = z.strictObject({
+  origin: z.enum(["domain", "branch", "assumption"]),
+  latex: str,
+  source: str,
+});
+const value = z.strictObject({ id, label: str, latex: str, source: str });
+const row = z.strictObject({
+  id,
+  answer: str,
+  label: str,
+  conditions: z.array(condition),
+  values: z.array(value),
+  status: z.enum([
+    "expression",
+    "complete",
+    "partial",
+    "unresolved",
+    "undefined",
+    "inapplicable",
+    "optimal",
+    "infeasible",
+    "unbounded",
+    "limit",
+    "undecided",
+  ]),
+  approximate: z
+    .strictObject({
+      decimal: str,
+      digits: z.number().int().positive(),
+      guaranteed: z.boolean(),
+    })
+    .optional(),
+});
+const finite = z.number().finite();
+const pair = z.tuple([finite, finite]);
+const graph = z.strictObject({
+  x: pair,
+  y: pair,
+  paths: z.array(str.regex(/^[ML0-9.,\s-]*$/)),
+  original: z.array(str.regex(/^[ML0-9.,\s-]*$/)),
+  holes: z.array(pair),
+  breaks: z.array(finite),
+  points: z.array(z.tuple([finite, finite, finite.nullable()])),
+  uncertain: z.boolean(),
+});
+export const resultSchema = z.strictObject({
+  kind: z.enum(["expression", "solution", "numeric", "plot", "optimization"]),
+  title: str,
+  rows: z.array(row),
+  proof: z.array(str),
+  graph: graph.optional(),
+});
+const snapshot = z.strictObject({
+  id,
+  version: str,
+  result: resultSchema,
+  stale: z.boolean(),
+});
+const ref = z.strictObject({ cell: id, result: id, branch: id, value: id });
+const slider = z.strictObject({ min: str, max: str, step: str, current: str });
+const settings = z.strictObject({
+  op: z.enum(Object.keys(commands) as [Op, ...Op[]]),
+  vars: z.array(str),
+  assume: str,
+  bindings: str,
+  digits: z.number().int(),
+  order: z.number().int(),
+  constraints: str,
+  xmin: str,
+  xmax: str,
+  ymin: str,
+  ymax: str,
+  data: str,
+  sliders: z.record(str, slider),
+  original: str,
+});
+const cellSchema = z.strictObject({
+  id,
+  rev: z.number().int().nonnegative(),
+  kind: z.enum(["math", "text"]),
+  source: str,
+  settings,
+  inherited: z.array(condition),
+  ref: ref.optional(),
+  missing: z.boolean().optional(),
+  snapshot: snapshot.optional(),
+  approx: z.boolean(),
+  visual: z.boolean(),
+});
+const docSchema = z.strictObject({
+  format: z.literal(1),
+  name: str,
+  cells: z.array(cellSchema).max(200),
+});
+export type Doc = z.infer<typeof docSchema>;
+export type Cell = z.infer<typeof cellSchema>;
+export type Settings = z.infer<typeof settings>;
+export type Result = z.infer<typeof resultSchema>;
+export type Row = z.infer<typeof row>;
+export type Value = z.infer<typeof value>;
+export type Graph = z.infer<typeof graph>;
+export type Slider = z.infer<typeof slider>;
+export const defaultSlider: Slider = {
+  min: "0",
+  max: "3",
+  step: "0.5",
+  current: "",
+};
+export function cell(
+  source = "",
+  opts: Partial<Settings> = {},
+  kind: Cell["kind"] = "math",
+): Cell {
+  return {
+    id: crypto.randomUUID(),
+    rev: 0,
+    kind,
+    source,
+    settings: {
+      op: "exact",
+      vars: [],
+      assume: "",
+      bindings: "",
+      digits: 10,
+      order: 1,
+      constraints: "",
+      xmin: "-3",
+      xmax: "4",
+      ymin: "",
+      ymax: "",
+      data: "",
+      sliders: {},
+      original: "",
+      ...opts,
+    },
+    inherited: [],
+    approx: false,
+    visual: false,
+  };
+}
+export function documentFile(cells = [cell()], name = "제목 없는 문서"): Doc {
+  return { format: 1, name, cells };
+}
+export const byteLimit = 5 * 1024 * 1024;
+export function loadDocument(raw: string) {
+  if (new Blob([raw]).size > byteLimit)
+    throw Error("문서는 5 MB까지 열 수 있습니다.");
+  const parsed = docSchema.safeParse(JSON.parse(raw));
+  if (!parsed.success) throw Error("문서 형식 또는 버전을 확인하세요.");
+  const doc = parsed.data;
+  const ids = new Set<string>();
+  const resultIds = new Set<string>();
+  for (const c of doc.cells) {
+    if (ids.has(c.id)) throw Error("셀 ID가 중복됩니다.");
+    if (
+      c.ref &&
+      (!ids.has(c.ref.cell) ||
+        !doc.cells.some((s) => s.id === c.ref?.cell && s.kind === "math"))
+    )
+      throw Error("순환 또는 잘못된 셀 연결입니다.");
+    ids.add(c.id);
+    if (c.snapshot) {
+      if (resultIds.has(c.snapshot.id)) throw Error("결과 ID가 중복됩니다.");
+      resultIds.add(c.snapshot.id);
+    }
+    const branches = new Set<string>();
+    for (const r of c.snapshot?.result.rows ?? []) {
+      if (
+        branches.has(r.id) ||
+        new Set(r.values.map((v) => v.id)).size !== r.values.length
+      )
+        throw Error("분기 또는 값 ID가 중복됩니다.");
+      branches.add(r.id);
+      for (const v of r.values) parse(v.source);
+      for (const cond of r.conditions) parse(cond.source);
+    }
+    for (const cond of c.inherited) parse(cond.source);
+    if (
+      c.ref &&
+      !linked(doc, c) &&
+      !c.missing &&
+      !doc.cells.find((p) => p.id === c.ref?.cell)?.snapshot?.stale
+    )
+      throw Error("출처의 선택값과 조건을 확인하세요.");
+  }
+  return doc;
+}
+export function linked(doc: Doc, c: Cell) {
+  if (c.missing) return false;
+  const ref = c.ref;
+  if (!ref) return true;
+  const parent = doc.cells.find((x) => x.id === ref.cell)?.snapshot;
+  if (!parent || parent.stale || parent.id !== ref.result) return false;
+  const row = parent.result.rows.find((r) => r.id === ref.branch);
+  return (
+    !!row &&
+    row.values.some((v) => v.id === ref.value && v.source === c.source) &&
+    sameConditions(row.conditions, c.inherited)
+  );
+}
+function sameConditions(a: Cell["inherited"], b: Cell["inherited"]) {
+  return (
+    a.length === b.length &&
+    a.every((v, i) => v.origin === b[i].origin && v.source === b[i].source)
+  );
+}
+export function changed(doc: Doc, id: string, patch: Partial<Cell>) {
+  const invalid = new Set([id]);
+  const cells = doc.cells.map((c) => {
+    if (c.ref && invalid.has(c.ref.cell)) invalid.add(c.id);
+    if (!invalid.has(c.id)) return c;
+    return {
+      ...c,
+      ...(id === c.id ? patch : {}),
+      rev: c.rev + 1,
+      snapshot: c.snapshot && { ...c.snapshot, stale: true },
+    };
+  });
+  return { ...doc, cells };
+}
+export function completed(
+  doc: Doc,
+  id: string,
+  result: Result,
+  resultId: string,
+) {
+  const next = changed(doc, id, {});
+  return {
+    ...doc,
+    cells: next.cells.map((c) => {
+      if (c.id === id)
+        return {
+          ...c,
+          rev: c.rev - 1,
+          snapshot: { id: resultId, version: engine, result, stale: false },
+        };
+      if (c.ref?.cell !== id) return c;
+      const candidates = result.rows.flatMap((row) =>
+        sameConditions(row.conditions, c.inherited)
+          ? row.values
+              .filter((v) => v.source === c.source)
+              .map((v) => ({ branch: row.id, value: v.id }))
+          : [],
+      );
+      if (candidates.length !== 1) return { ...c, missing: true };
+      return {
+        ...c,
+        missing: false,
+        ref: { ...c.ref, ...candidates[0], result: resultId },
+      };
+    }),
+  };
+}
+export function follow(
+  parent: Cell,
+  row: Row,
+  value: Value,
+  op: Op,
+  approx = false,
+) {
+  const c = cell(value.source, {
+    op,
+    original:
+      op === "plot" && parent.settings.op === "simplify" ? parent.source : "",
+  });
+  c.inherited = row.conditions;
+  c.approx = parent.approx || approx;
+  if (!approx && parent.snapshot)
+    c.ref = {
+      cell: parent.id,
+      result: parent.snapshot.id,
+      branch: row.id,
+      value: value.id,
+    };
+  return c;
+}
+function splitList(s: string, field: string) {
+  const list: Expr[] = [];
+  if (!s.trim()) return list;
+  let offset = 0,
+    brackets = 0;
+  for (let i = 0; i <= s.length; i++) {
+    if (s[i] === "[") brackets++;
+    if (s[i] === "]") brackets--;
+    if (i === s.length || (!brackets && ",;\n".includes(s[i]))) {
+      try {
+        list.push(...items(parse(s.slice(offset, i), field)));
+      } catch (e) {
+        if (e instanceof Diagnostic)
+          throw new Diagnostic(
+            e.message,
+            e.start + offset,
+            e.end + offset,
+            field,
+          );
+        throw e;
+      }
+      offset = i + 1;
+    }
+  }
+  return list;
+}
+export function expressions(c: Cell) {
+  const es = splitList(c.source, "source");
+  if (!es.length) throw new Diagnostic("수식을 입력하세요.");
+  return es;
+}
+export function symbols(c: Cell, es: Expr[]) {
+  return names([...es, ...c.inherited.map((v) => parse(v.source))]);
+}
+function conflict(conditions: Expr[]) {
+  const ranges = new Map<
+    string,
+    {
+      min: number;
+      max: number;
+      left: boolean;
+      right: boolean;
+      excluded: number[];
+      integer: boolean;
+    }
+  >();
+  for (const e of conditions) {
+    let [a, b] = e.args;
+    let op = e.op;
+    if (a.op !== "sym" && b?.op === "sym") {
+      [a, b] = [b, a];
+      op = { "<": ">", ">": "<", "<=": ">=", ">=": "<=" }[op] ?? op;
+    }
+    if (a.op !== "sym") continue;
+    const r = ranges.get(a.value) ?? {
+      min: -Infinity,
+      max: Infinity,
+      left: false,
+      right: false,
+      excluded: [],
+      integer: false,
+    };
+    ranges.set(a.value, r);
+    if (op === "integer") {
+      r.integer = true;
+      continue;
+    }
+    const n =
+      b.op === "num"
+        ? Number(b.value)
+        : b.op === "neg" && b.args[0].op === "num"
+          ? -Number(b.args[0].value)
+          : NaN;
+    if (!Number.isSafeInteger(n)) continue;
+    if (op === "!=") r.excluded.push(n);
+    if (
+      [">", ">=", "="].includes(op) &&
+      (n > r.min || (n === r.min && op === ">"))
+    ) {
+      r.min = n;
+      r.left = op === ">";
+    }
+    if (
+      ["<", "<=", "="].includes(op) &&
+      (n < r.max || (n === r.max && op === "<"))
+    ) {
+      r.max = n;
+      r.right = op === "<";
+    }
+  }
+  return [...ranges.values()].some(
+    (r) =>
+      r.min > r.max ||
+      (r.min === r.max && (r.left || r.right || r.excluded.includes(r.min))) ||
+      (r.integer && r.min + Number(r.left) > r.max - Number(r.right)),
+  );
+}
+export function graphNumber(s: string) {
+  if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+|\/\d+)?$/i.test(s.trim()))
+    return NaN;
+  const [a, b = "1"] = s.split("/");
+  return Number(a) / Number(b);
+}
+function plotSettings(s: Settings, params: string[]) {
+  const x = [s.xmin, s.xmax].map(graphNumber);
+  const y = s.ymin || s.ymax ? [s.ymin, s.ymax].map(graphNumber) : [];
+  const valid = (p: number[]) =>
+    p.every(Number.isFinite) && p[0] < p[1] && Number.isFinite(p[1] - p[0]);
+  if (!valid(x) || (y.length && !valid(y)))
+    throw new Diagnostic(
+      "축 범위에 유한한 최솟값과 더 큰 최댓값을 넣으세요.",
+      0,
+      1,
+      "range",
+    );
+  const points = s.data.trim()
+    ? s.data
+        .trim()
+        .split("\n")
+        .map((line, i) => {
+          const nums = line
+            .trim()
+            .split(/[,\t]|\s+/)
+            .map(graphNumber);
+          for (let j = 0; j < 2; j++)
+            if (!Number.isFinite(nums[j]))
+              throw new Diagnostic(
+                i + 1 + "행 " + (j + 1) + "열을 숫자로 고치세요.",
+                0,
+                1,
+                "data",
+              );
+          if (nums.length !== 2)
+            throw new Diagnostic(
+              i + 1 + "행은 두 열만 입력하세요.",
+              0,
+              1,
+              "data",
+            );
+          return nums;
+        })
+    : [];
+  const values = Object.fromEntries(
+    params.map((k) => {
+      const v = graphNumber(s.sliders[k]?.current ?? "");
+      if (!Number.isFinite(v))
+        throw new Diagnostic(display(k) + " 값을 입력하세요.", 0, 1, "slider");
+      return [k, v];
+    }),
+  );
+  return {
+    x,
+    y,
+    values,
+    points,
+    original: s.original ? parse(s.original) : null,
+  };
+}
+export function prepare(c: Cell) {
+  const es = expressions(c);
+  const s = c.settings;
+  const all = symbols(c, es);
+  const vars = s.vars.length ? s.vars : all.length === 1 ? all : [];
+  if (new Set(vars).size !== vars.length)
+    throw new Diagnostic("변수를 중복 선택할 수 없습니다.", 0, 1, "vars");
+  const required = ["diff", "solve", "plot"].includes(s.op);
+  const bad = (msg: string, field = "vars"): never => {
+    throw new Diagnostic(msg, 0, 1, field);
+  };
+  if (s.op === "solve") {
+    if (!es.every((e) => e.op === "="))
+      bad("방정식마다 등호를 넣으세요.", "source");
+  } else if (es.some(isCondition) || es.length !== 1)
+    bad("식 하나를 입력하거나 방정식 풀기를 선택하세요.", "source");
+  if (required && (!vars.length || vars.some((v) => !all.includes(v))))
+    bad(s.op === "solve" ? "풀 변수를 선택하세요." : "변수를 선택하세요.");
+  if (["diff", "plot"].includes(s.op) && vars.length !== 1)
+    bad("변수 한 개를 선택하세요.");
+  const assume = splitList(s.assume, "assume");
+  const inherited = c.inherited.map((v) => ({
+    origin: v.origin,
+    expr: parse(v.source, "inherited"),
+  }));
+  if (![...assume, ...inherited.map((x) => x.expr)].every(isCondition))
+    bad("가정에는 등식 또는 부등식을 입력하세요.", "assume");
+  if (
+    conflict([
+      ...assume,
+      ...inherited.filter((x) => x.origin === "assumption").map((x) => x.expr),
+    ])
+  )
+    bad("가정이 충돌합니다. 범위를 확인하세요.", "assume");
+  const bindings =
+    s.op === "substitute" ? splitList(s.bindings, "bindings") : [];
+  if (
+    s.op === "substitute" &&
+    (!bindings.length ||
+      bindings.some(
+        (e) =>
+          e.op !== "=" ||
+          e.args[0].op !== "sym" ||
+          !all.includes(e.args[0].value),
+      ) ||
+      new Set(bindings.map((e) => e.args[0].value)).size !== bindings.length)
+  )
+    bad("식에 있는 기호마다 값을 한 번씩 지정하세요. 예) x=3, y=1", "bindings");
+  if (
+    s.op === "numeric" &&
+    (!Number.isInteger(s.digits) || s.digits < 1 || s.digits > 1000)
+  )
+    bad("유효 자릿수는 1부터 1000까지입니다.", "digits");
+  if (
+    s.op === "diff" &&
+    (!Number.isInteger(s.order) || s.order < 1 || s.order > 50)
+  )
+    bad("미분 차수는 1부터 50까지입니다.", "order");
+  return {
+    es,
+    op: s.op,
+    vars,
+    assume,
+    inherited,
+    bindings,
+    digits: s.digits,
+    order: s.order,
+    approx: c.approx,
+    plot:
+      s.op === "plot"
+        ? plotSettings(
+            s,
+            all.filter((x) => !vars.includes(x)),
+          )
+        : null,
+  };
+}
+export type RequestData = ReturnType<typeof prepare>;
