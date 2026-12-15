@@ -72,6 +72,7 @@ export function markdown(
   for (const r of rows) {
     if (r.label) out.push(r.label);
     if (formula(r)) out.push("$$\n" + formula(r) + "\n$$");
+    for(const v of r.details??[])out.push(v.label+" $"+v.latex+"$")
     if (r.approximate)
       out.push("$\\approx " + r.approximate.decimal + "$ · " + precision(r));
     for (const cond of r.conditions.filter((x) => x.origin === "domain"))
@@ -109,7 +110,7 @@ export function CopyDialog({
           .map((x) =>
             [
               x.label ? "\\text{" + x.label + "}" : "",
-              formula(x),
+              formula(x),...(x.details??[]).map(v=>"\\text{"+v.label+"}="+v.latex),
               x.approximate
                 ? "\\approx " +
                   x.approximate.decimal +
@@ -160,7 +161,7 @@ export function CopyDialog({
           {rows.map((x) => (
             <div key={x.id}>
               {x.label}
-              <MathText text={formula(x)} block />
+              <MathText text={formula(x)} block />{x.details?.map(v=><div key={v.id}>{v.label}<MathText text={v.latex} block/></div>)}
               {x.approximate && (
                 <>
                   ≈ {x.approximate.decimal} · {precision(x)}

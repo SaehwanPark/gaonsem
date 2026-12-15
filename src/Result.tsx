@@ -91,9 +91,6 @@ export function ResultView({ c, saved, copy, change, follow }: Actions) {
           </div>
         )}
       </div>
-      {result.graph && (
-        <Plot g={result.graph} change={change} disabled={stale} />
-      )}
       {result.rows.map((r) => (
         <div key={r.id} className="answer">
           <div className="conclusion">
@@ -146,8 +143,10 @@ export function ResultView({ c, saved, copy, change, follow }: Actions) {
               </button>
             </div>
           )}
+          {!!r.details?.length&&<div className="metrics">{r.details.map(v=><div key={v.id}><small>{v.label}</small><MathText text={v.latex} block/></div>)}</div>}
         </div>
       ))}
+      {result.graph && <Plot g={result.graph} change={change} disabled={stale} />}
       {!!result.proof.length && (
         <details>
           <summary>검산과 근거</summary>

@@ -110,6 +110,11 @@ export const examples: Example[] = [
     },
     description: "그래디언트와 헤시안을 비교해 보세요.",
   },
+  {title:"열린 경계의 최솟값",source:"(x-2)^2",options:{op:"minimize",vars:["x"],constraints:"0<x<1"},description:"오른쪽 제약을 ≤로 바꿔 도달 여부를 확인하세요."},
+  {title:"등식 제약 이차식",source:"x^2+y^2",options:{op:"minimize",vars:["x","y"],constraints:"x+y=1"},description:"제약을 만족하는 방향에서 전역 최소점을 찾습니다."},
+  {title:"최댓값을 갖는 선분",source:"x+y",options:{op:"maximize",vars:["x","y"],constraints:"x>=0, y>=0, x+y<=1"},description:"최댓값에 도달하는 모든 점을 찾습니다."},
+  {title:"같은 열이 두 개인 릿지",source:"\\|Xw-y\\|_2^2+\\lambda\\|w\\|_2^2",options:{op:"minimize",vars:["w"],assume:"\\lambda>=0",table:{X:matrix("2","2","[1,1;2,2]"),y:vector("2","[2;4]"),w:vector("2")}},description:"첫 번째 해에 λ=10을 대입해 잔차와 벌점을 비교하세요."},
+  {title:"릿지 회귀 검산",source:"\\|Xw-y\\|_2^2+\\lambda\\|w\\|_2^2",options:{op:"minimize",vars:["w"],table:{X:matrix("2","2","[1,0;0,1]"),y:vector("2","[2;4]"),w:vector("2"),lambda:{kind:"scalar",rows:"1",cols:"1",value:"1",symmetric:false}}},description:"단위행렬로 계수와 목적값을 직접 확인합니다."},
 ];
 export function sample(e: Example) {
   return cell(e.source, e.options);

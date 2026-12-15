@@ -123,7 +123,7 @@ def extrema(f, x, tests, minimum):
           if b.is_finite
           else s.S.Zero
         )
-        slope = derivative.replace(s.sign, lambda arg: s.sign(arg.subs(x, mid)))
+        slope = derivative.replace(s.sign, lambda arg, point=mid: s.sign(arg.subs(x, point)))
         if slope == 0:
           candidates.append((f.subs(x, mid), segment))
           continue

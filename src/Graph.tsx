@@ -286,6 +286,7 @@ export function Plot({
               fill="#e77c30"
             />
           ))}
+          {g.optima?.map(([t,y],i)=><circle key={i} cx={projectX(t)} cy={projectY(y)} r={6} fill="#2154dc"><title>최적점 ({fmt(t)}, {fmt(y)})</title></circle>)}
           {g.holes.map(([t, y]) => (
             <circle
               key={t}

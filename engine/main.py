@@ -17,6 +17,7 @@ from .core import (
   values,
 )
 from .numeric import numeric
+from .optimization import optimize
 from .plot import graph
 from .solve import Solver
 
@@ -102,6 +103,8 @@ def calculate(data):
     and any(x.is_Matrix for x in variables)
   ):
     return calculus(data, reader, ctx, guards)
+  if op in ("minimize", "maximize"):
+    return optimize(data, reader, ctx, f, variables, guards)
   if op == "solve" and any(x.is_Matrix for x in variables):
     raise Unsupported("방정식 풀기에서는 스칼라 미지수를 선택하세요.")
   if op == "solve":
@@ -133,7 +136,18 @@ def calculate(data):
   if op == "substitute":
     f = substitute(f, bindings).doit()
     proof.append("우변을 대입 전 환경에서 읽고 동시에 대입했습니다.")
-    return expression(f, guards, proof, "대입 결과")
+    answer = expression(f, guards, proof, "대입 결과")
+    if data.get("related"):
+      more = Reader()
+      details = [
+        (item["label"], s.simplify(substitute(more.read(item["expr"]), bindings)))
+        for item in data["related"]
+      ]
+      validations = checked(more.guards, bindings)
+      if isinstance(validations, dict):
+        return validations
+      answer["rows"][0]["details"] = values(*details)
+    return answer
   if guards:
     f = s.refine(f, assumptions(guards))
     for _, test in guards:
