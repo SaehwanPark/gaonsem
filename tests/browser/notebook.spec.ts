@@ -209,7 +209,7 @@ test("좁은 화면의 1/x 그래프는 0에서 끊어진다", async ({ page }) 
   await command(c, "plot");
   await c.getByLabel("가로 최소").fill("-2");
   await c.getByLabel("가로 최대").fill("2");
-  await c.locator("summary").first().click();
+  await c.locator(".plot-controls summary").click();
   await c.getByLabel("관측 자료").fill("1 1");
   await run(c);
   await expect(c.locator("path.curve")).toHaveCount(2);

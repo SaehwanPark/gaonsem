@@ -942,3 +942,21 @@ dialog p {
   padding: 0;
   min-width: 0;
 }
+.symbols {
+  margin-top: 12px;
+}
+.symbols .line {
+  margin-top: 10px;
+  gap: 10px;
+}
+.symbols .math {
+  width: 36px;
+  text-align: center;
+}
+.symbols label input:not([type="checkbox"]) {
+  width: 52px;
+}
+.symbols .line > input {
+  flex: 1;
+  min-width: 140px;
+}

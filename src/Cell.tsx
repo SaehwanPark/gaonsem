@@ -1,3 +1,4 @@
+import { Symbols } from "./Symbols";
 import { lazy, Suspense, useRef, useState } from "react";
 import {
   ArrowUpRight,
@@ -101,7 +102,14 @@ export function NotebookCell({
   const { latex, all, error } = analyze(c);
   if (latex) last.current = latex;
   const selected = s.vars.length ? s.vars : all.length === 1 ? all : [];
-  const hasVars = ["diff", "solve", "plot"].includes(s.op);
+  const hasVars = [
+    "diff",
+    "solve",
+    "plot",
+    "jacobian",
+    "gradient",
+    "hessian",
+  ].includes(s.op);
   const params = all.filter((k) => !hasVars || !selected.includes(k));
   const busy = status?.state === "running" || status?.state === "queued";
   const change = (patch: Partial<Settings>, execute = false) =>
@@ -329,6 +337,13 @@ export function NotebookCell({
               ))}
             </div>
           )}
+          {!!all.length && (
+            <Symbols
+              keys={all}
+              table={s.table}
+              change={(table) => change({ table })}
+            />
+          )}
           <div className="controls line">
             <Command value={s.op} select={(op) => change({ op, vars: [] })} />
             {hasVars && !!all.length && (
@@ -348,12 +363,16 @@ export function NotebookCell({
                     aria-pressed={selected.includes(k)}
                     onClick={() =>
                       change({
-                        vars:
-                          s.op === "solve"
-                            ? s.vars.includes(k)
-                              ? s.vars.filter((v) => v !== k)
-                              : [...s.vars, k]
-                            : [k],
+                        vars: [
+                          "solve",
+                          "jacobian",
+                          "gradient",
+                          "hessian",
+                        ].includes(s.op)
+                          ? s.vars.includes(k)
+                            ? s.vars.filter((v) => v !== k)
+                            : [...s.vars, k]
+                          : [k],
                       })
                     }
                   >

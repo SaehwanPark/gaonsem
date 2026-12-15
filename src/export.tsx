@@ -57,6 +57,15 @@ export function markdown(
     .filter(Boolean)
     .join(" · ");
   const out = [(f ? "원식 $" + f + "$" : "원문 " + c.source) + " · " + meta];
+  for (const [k, d] of Object.entries(c.settings.table)) {
+    out.push(
+      k +
+        " · " +
+        (d.kind === "scalar" ? "실수" : d.rows + " × " + d.cols) +
+        (d.symmetric ? " · 대칭" : "") +
+        (d.value ? " · " + d.value : ""),
+    );
+  }
   if (c.approx) out.push("근사 입력 · 정확도 미확인");
   if (c.snapshot?.stale) return out.concat("재계산 필요").join("\n\n");
   if (c.snapshot) out.push(c.snapshot.result.title);

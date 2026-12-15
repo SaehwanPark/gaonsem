@@ -18,7 +18,9 @@ def symbol(name):
 
 def source(x):
   """Round-trip syntax is deliberately smaller than the display language."""
-  if isinstance(x, s.Symbol):
+  if isinstance(x, s.Transpose):
+    return "(" + source(x.arg) + ")^T"
+  if isinstance(x, (s.Symbol, s.MatrixSymbol)):
     base, _, index = x.name.partition("_")
     return (base if len(base) == 1 else "\\" + base) + ("_" + index if index else "")
   if isinstance(x, s.Integer):
@@ -31,6 +33,10 @@ def source(x):
     return source(x.args[0]) + "∈ℤ"
   if isinstance(x, Relational):
     return source(x.lhs) + x.rel_op.replace("==", "=") + source(x.rhs)
+  if isinstance(x, s.MatAdd):
+    return "(" + "+".join(map(source, x.args)) + ")"
+  if isinstance(x, s.MatMul):
+    return "(" + "*".join(map(source, x.args)) + ")"
   if isinstance(x, (s.Add, s.Mul)):
     return "(" + ("+" if x.is_Add else "*").join(map(source, x.args)) + ")"
   if isinstance(x, s.Pow):
