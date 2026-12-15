@@ -86,6 +86,7 @@ class Solver:
     extra = []
     for candidate in candidates:
       mapping = dict(zip(self.variables, candidate, strict=True))
+      shown = inline(candidate[0] if len(candidate) == 1 else s.Tuple(*candidate))
       pending = []
       try:
         verified = [simplify_with(substitute(f, mapping), tests) for f in self.originals]
@@ -99,18 +100,16 @@ class Solver:
           if all(v == 0 for v in verified) and not any(invalid(x) for x in candidate):
             allowed.append(candidate)
             extra.append(pending)
-            self.proof.append(
-              inline(s.Tuple(*candidate)) + " 원식 " + str(len(verified)) + "개에 대입 · 차이 0"
-            )
+            self.proof.append(shown + " 원식 " + str(len(verified)) + "개에 대입 · 차이 0")
             continue
           if any(v.is_zero is None for v in verified):
             partial = True
-            self.proof.append(inline(s.Tuple(*candidate)) + " 검산 미확인")
+            self.proof.append(shown + " 검산 미확인")
             continue
       except (TypeError, ValueError):
         partial = True
         continue
-      self.proof.append(inline(s.Tuple(*candidate)) + " 제외 · 원식 또는 정의 조건 불충족")
+      self.proof.append(shown + " 제외 · 원식 또는 정의 조건 불충족")
     if not allowed:
       if partial:
         self.unresolved(guards, "나머지 실수 범위의 해를 확인하지 못했습니다.")

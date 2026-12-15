@@ -204,6 +204,10 @@ test("자료와 슬라이더 선택값, 정적 미리보기, 손상된 파일 �
   });
   await expect(page.getByRole("alert")).toContainText("열기 실패");
   await expect(c.locator("tbody tr")).toHaveCount(4);
+  await page.getByRole("button", { name: "내보내기", exact: true }).click();
+  const report = page.getByRole("dialog").locator("textarea");
+  await expect(report).toHaveValue(/매개변수 \$a=2\$/);
+  await expect(report).toHaveValue(/\| 3 \| 7 \| 7 \|/);
 });
 test("좁은 화면의 1/x 그래프는 0에서 끊어진다", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });

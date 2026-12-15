@@ -101,7 +101,7 @@ def result(title, rows, proof=(), kind="expression", **extra):
   return dict(
     title=title,
     rows=[dict(r, id="r" + str(i)) for i, r in enumerate(rows)],
-    proof=list(proof),
+    proof=list(dict.fromkeys(proof)),
     kind=kind,
     **extra,
   )
