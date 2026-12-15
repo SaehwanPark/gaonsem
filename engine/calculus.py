@@ -2,7 +2,18 @@
 
 import sympy as s
 
-from .core import Reader, Unsupported, checked, latex, result, row, substitute, symbol, values
+from .core import (
+  Reader,
+  Unsupported,
+  checked,
+  inline,
+  latex,
+  result,
+  row,
+  substitute,
+  symbol,
+  values,
+)
 
 
 def dimension(text):
@@ -141,7 +152,7 @@ def calculus(data, reader, ctx, guards):
   if ctx.symmetric:
     proof.append(
       "대칭 가정 적용 · "
-      + ", ".join(latex(x) + "=" + latex(y) for x, y in ctx.symmetric.items())
+      + ", ".join(inline(x) + "=" + inline(y) for x, y in ctx.symmetric.items())
     )
   symmetry = (
     " · 대칭 " + ", ".join(str(x) for x in ctx.symmetric.values()) if ctx.symmetric else ""
@@ -161,6 +172,6 @@ def calculus(data, reader, ctx, guards):
     numeric = ctx.at(answer)
     rows.append(row(latex(numeric), "지정값 대입", tests[0], values(("", numeric))))
     proof.append(
-      "대입한 값 · " + ", ".join(latex(k) + "=" + latex(v) for k, v in ctx.given.items())
+      "대입한 값 · " + ", ".join(inline(k) + "=" + inline(v) for k, v in ctx.given.items())
     )
   return result(title, rows, proof)

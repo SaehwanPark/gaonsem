@@ -960,7 +960,24 @@ dialog p {
   flex: 1;
   min-width: 140px;
 }
-.metrics{grid-column:1/-1;display:flex;gap:16px;flex-wrap:wrap;background:white;padding:15px;border:1px solid var(--line);border-radius:10px}
-.metrics>div{flex:1;min-width:100px;max-width:100%}
-.metrics .math.block{font-size:15px}
-.answer:has(.metrics) .conclusion{grid-column:1/-1}
+.metrics {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  background: white;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.metrics > div {
+  flex: 1;
+  min-width: 100px;
+  max-width: 100%;
+}
+.metrics .math.block {
+  font-size: 15px;
+}
+.answer:has(.metrics) .conclusion {
+  grid-column: 1/-1;
+}

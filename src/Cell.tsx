@@ -1,4 +1,4 @@
-import {optimizing} from "./model"
+import { optimizing } from "./model";
 import { Symbols } from "./Symbols";
 import { lazy, Suspense, useRef, useState } from "react";
 import {
@@ -109,7 +109,9 @@ export function NotebookCell({
     "plot",
     "jacobian",
     "gradient",
-    "hessian","minimize","maximize",
+    "hessian",
+    "minimize",
+    "maximize",
   ].includes(s.op);
   const params = all.filter((k) => !hasVars || !selected.includes(k));
   const busy = status?.state === "running" || status?.state === "queued";
@@ -261,7 +263,8 @@ export function NotebookCell({
                       const link = follow(upstream, r, v, s.op);
                       edit({
                         source: link.source,
-                        inherited: link.inherited,related:link.related,
+                        inherited: link.inherited,
+                        related: link.related,
                         ref: link.ref,
                         missing: false,
                         visual: false,
@@ -354,7 +357,9 @@ export function NotebookCell({
                     ? "미지수"
                     : s.op === "plot"
                       ? "가로축"
-                      : optimizing(s.op)?"결정변수":"변수"}
+                      : optimizing(s.op)
+                        ? "결정변수"
+                        : "변수"}
                 </small>
                 {all.map((k) => (
                   <button
@@ -368,7 +373,9 @@ export function NotebookCell({
                           "solve",
                           "jacobian",
                           "gradient",
-                          "hessian","minimize","maximize",
+                          "hessian",
+                          "minimize",
+                          "maximize",
                         ].includes(s.op)
                           ? s.vars.includes(k)
                             ? s.vars.filter((v) => v !== k)
@@ -434,7 +441,18 @@ export function NotebookCell({
               가정{s.assume && !assume ? " 있음" : ""}
             </button>
           </div>
-          {optimizing(s.op)&&<label className="wide">제약<input data-field="constraints" aria-label="제약" placeholder="예) 0<x<1 또는 x+y=1, y>=0" value={s.constraints} onChange={e=>change({constraints:e.target.value})}/></label>}
+          {optimizing(s.op) && (
+            <label className="wide">
+              제약
+              <input
+                data-field="constraints"
+                aria-label="제약"
+                placeholder="예) 0<x<1 또는 x+y=1, y>=0"
+                value={s.constraints}
+                onChange={(e) => change({ constraints: e.target.value })}
+              />
+            </label>
+          )}
           {assume && (
             <label className="wide">
               가정

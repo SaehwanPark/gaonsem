@@ -12,6 +12,10 @@ def latex(value):
   return s.latex(value, mat_delim="(", mat_str="matrix", ln_notation=True)
 
 
+def inline(expr):
+  return "$" + latex(expr) + "$"
+
+
 def symbol(name):
   return s.Symbol(name, real=True)
 
@@ -204,9 +208,9 @@ def checked(guards, bindings):
     if new is s.false:
       undefined = origin == "domain"
       message = "정의되지 않음" if undefined else "선택한 답의 조건을 만족하지 않습니다"
-      detail = latex(test)
+      detail = inline(test)
       if bindings:
-        detail += " · " + ", ".join(latex(k) + "=" + latex(v) for k, v in bindings.items())
+        detail += " · " + ", ".join(inline(k) + "=" + inline(v) for k, v in bindings.items())
       return result(
         message,
         [row("", message, status="undefined" if undefined else "inapplicable")],
@@ -214,7 +218,7 @@ def checked(guards, bindings):
       )
     if new is s.true:
       if bindings:
-        proof.append(latex(test) + " 조건 충족")
+        proof.append(inline(test) + " 조건 충족")
     else:
       pending.append((origin, new))
   return pending, proof

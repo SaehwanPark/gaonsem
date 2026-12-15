@@ -72,13 +72,17 @@ export function markdown(
   for (const r of rows) {
     if (r.label) out.push(r.label);
     if (formula(r)) out.push("$$\n" + formula(r) + "\n$$");
-    for(const v of r.details??[])out.push(v.label+" $"+v.latex+"$")
+    for (const v of r.details ?? []) out.push(v.label + " $" + v.latex + "$");
     if (r.approximate)
       out.push("$\\approx " + r.approximate.decimal + "$ · " + precision(r));
     for (const cond of r.conditions.filter((x) => x.origin === "domain"))
       out.push("원식의 정의 조건 $" + cond.latex + "$을 유지합니다.");
   }
-  if (all && c.snapshot?.result.proof.length)
+  if (
+    (all ||
+      rows.some((r) => r.status === "partial" || r.status === "unresolved")) &&
+    c.snapshot?.result.proof.length
+  )
     out.push(
       "검산과 근거\n\n" +
         c.snapshot.result.proof.map((t) => "- " + t).join("\n"),
@@ -110,7 +114,10 @@ export function CopyDialog({
           .map((x) =>
             [
               x.label ? "\\text{" + x.label + "}" : "",
-              formula(x),...(x.details??[]).map(v=>"\\text{"+v.label+"}="+v.latex),
+              formula(x),
+              ...(x.details ?? []).map(
+                (v) => "\\text{" + v.label + "}=" + v.latex,
+              ),
               x.approximate
                 ? "\\approx " +
                   x.approximate.decimal +
@@ -161,7 +168,13 @@ export function CopyDialog({
           {rows.map((x) => (
             <div key={x.id}>
               {x.label}
-              <MathText text={formula(x)} block />{x.details?.map(v=><div key={v.id}>{v.label}<MathText text={v.latex} block/></div>)}
+              <MathText text={formula(x)} block />
+              {x.details?.map((v) => (
+                <div key={v.id}>
+                  {v.label}
+                  <MathText text={v.latex} block />
+                </div>
+              ))}
               {x.approximate && (
                 <>
                   ≈ {x.approximate.decimal} · {precision(x)}

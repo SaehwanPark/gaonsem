@@ -272,12 +272,34 @@ test("이차식의 양의 근과 매개변수 조건을 같이 전달한다", as
   await run(child);
   await expect(child.locator("h3")).toContainText("선택한 답");
 });
-test('시각 모드에서 분수를 직접 입력해 실행한다',async({page})=>{
- await page.getByRole('button',{name:'수식',exact:true}).click()
- await page.locator('math-field').click()
- await page.keyboard.type('1/3')
- await run(page.locator('article'))
- await expect(page.locator('.conclusion .math')).toHaveAttribute('data-tex','\\frac{1}{3}')
- await page.getByRole('button',{name:'LaTeX',exact:true}).click()
- await expect(page.locator('.source')).toHaveValue(/frac/)
-})
+test("시각 모드에서 분수를 직접 입력해 실행한다", async ({ page }) => {
+  await page.getByRole("button", { name: "수식", exact: true }).click();
+  await page.locator("math-field").click();
+  await page.keyboard.type("1/3");
+  await run(page.locator("article"));
+  await expect(page.locator(".conclusion .math")).toHaveAttribute(
+    "data-tex",
+    "\\frac{1}{3}",
+  );
+  await page.getByRole("button", { name: "LaTeX", exact: true }).click();
+  await expect(page.locator(".source")).toHaveValue(/frac/);
+});
+test("미해결 범위에서 잔차 그래프로 이동하고 원문과 연결을 유지한다", async ({
+  page,
+}) => {
+  const root = page.locator("article").first();
+  await root.locator(".source").fill("\\sin(x)=x/2");
+  await run(root);
+  await root.getByRole("button", { name: "좌변 − 우변 그래프" }).click();
+  const graph = page.locator("article").last();
+  await run(graph);
+  await expect(graph.locator(".curve")).toHaveCount(1);
+  await expect(graph.locator(".actions .next")).toHaveCount(0);
+  const saved = page.waitForEvent("download");
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  const path = await (await saved).path();
+  await page.locator("input[type=file]").setInputFiles(path);
+  await expect(graph.locator(".result")).toContainText("저장 당시");
+  await root.locator(".source").fill("x=0");
+  await expect(graph.locator(".result")).toContainText("재계산 필요");
+});

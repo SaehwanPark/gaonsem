@@ -20,7 +20,9 @@ export const commands = {
   gradient: "그래디언트",
   jacobian: "야코비안",
   hessian: "헤시안",
-  solve: "방정식 풀기",minimize:"최소화",maximize:"최대화",
+  solve: "방정식 풀기",
+  minimize: "최소화",
+  maximize: "최대화",
   numeric: "근삿값",
   plot: "그래프",
 } as const;
@@ -38,7 +40,8 @@ const row = z.strictObject({
   answer: str,
   label: str,
   conditions: z.array(condition),
-  values: z.array(value),details:z.array(value).optional(),
+  values: z.array(value),
+  details: z.array(value).optional(),
   status: z.enum([
     "expression",
     "complete",
@@ -67,7 +70,8 @@ const graph = z.strictObject({
   y: pair,
   paths: z.array(str.regex(/^[ML0-9.,\s-]*$/)),
   original: z.array(str.regex(/^[ML0-9.,\s-]*$/)),
-  holes: z.array(pair),optima:z.array(pair).optional(),
+  holes: z.array(pair),
+  optima: z.array(pair).optional(),
   breaks: z.array(finite),
   points: z.array(z.tuple([finite, finite, finite.nullable()])),
   uncertain: z.boolean(),
@@ -75,7 +79,8 @@ const graph = z.strictObject({
 export const resultSchema = z.strictObject({
   kind: z.enum(["expression", "solution", "numeric", "plot", "optimization"]),
   title: str,
-  rows: z.array(row),
+  rows: z.array(row).min(1),
+  explore: row.optional(),
   proof: z.array(str),
   graph: graph.optional(),
 });
@@ -110,7 +115,8 @@ const cellSchema = z.strictObject({
   kind: z.enum(["math", "text"]),
   source: str,
   settings,
-  inherited: z.array(condition),related:z.array(value).optional(),
+  inherited: z.array(condition),
+  related: z.array(value).optional(),
   ref: ref.optional(),
   missing: z.boolean().optional(),
   snapshot: snapshot.optional(),
@@ -120,7 +126,7 @@ const cellSchema = z.strictObject({
 const docSchema = z.strictObject({
   format: z.literal(1),
   name: str,
-  cells: z.array(cellSchema).max(200),
+  cells: z.array(cellSchema).min(1).max(200),
 });
 export type Doc = z.infer<typeof docSchema>;
 export type Cell = z.infer<typeof cellSchema>;
@@ -173,6 +179,12 @@ export function documentFile(cells = [cell()], name = "제목 없는 문서"): D
   return { format: 1, name, cells };
 }
 export const byteLimit = 5 * 1024 * 1024;
+function branchesOf(res: Result) {
+  return res.explore ? [...res.rows, res.explore] : res.rows;
+}
+function validateCondition(t: Cell["inherited"][number]) {
+  if (!isCondition(parse(t.source))) throw Error("지원하지 않는 조건입니다.");
+}
 export function loadDocument(raw: string) {
   if (new Blob([raw]).size > byteLimit)
     throw Error("문서는 5 MB까지 열 수 있습니다.");
@@ -195,18 +207,30 @@ export function loadDocument(raw: string) {
       resultIds.add(c.snapshot.id);
     }
     const branches = new Set<string>();
-    for (const r of c.snapshot?.result.rows ?? []) {
+    for (const r of c.snapshot ? branchesOf(c.snapshot.result) : []) {
       if (
         branches.has(r.id) ||
         new Set(r.values.map((v) => v.id)).size !== r.values.length
       )
         throw Error("분기 또는 값 ID가 중복됩니다.");
       branches.add(r.id);
-      for (const v of [...r.values,...(r.details??[])]) parse(v.source);
-      for (const cond of r.conditions) parse(cond.source);
+      for (const v of [...r.values, ...(r.details ?? [])]) parse(v.source);
+      for (const cond of r.conditions) validateCondition(cond);
+      if (
+        [
+          "undefined",
+          "inapplicable",
+          "infeasible",
+          "unbounded",
+          "limit",
+          "unresolved",
+        ].includes(r.status) &&
+        r.values.length
+      )
+        throw Error("결과 상태와 값이 일치하지 않습니다.");
     }
-    for (const cond of c.inherited) parse(cond.source);
-    for(const v of c.related??[])parse(v.source);
+    for (const cond of c.inherited) validateCondition(cond);
+    for (const v of c.related ?? []) parse(v.source);
     if (
       c.ref &&
       !linked(doc, c) &&
@@ -223,16 +247,21 @@ export function linked(doc: Doc, c: Cell) {
   if (!ref) return true;
   const parent = doc.cells.find((x) => x.id === ref.cell)?.snapshot;
   if (!parent || parent.stale || parent.id !== ref.result) return false;
-  const row = parent.result.rows.find((r) => r.id === ref.branch);
+  const row = branchesOf(parent.result).find((r) => r.id === ref.branch);
   return (
     !!row &&
     row.values.some((v) => v.id === ref.value && v.source === c.source) &&
-    sameConditions(row.conditions, c.inherited)&&sameDetails(row,c)
+    sameConditions(row.conditions, c.inherited) &&
+    sameDetails(row, c)
   );
 }
-function sameDetails(row:Row,c:Cell){
- const a=row.details??[],b=c.related??[]
- return a.length===b.length&&a.every((v,i)=>v.source===b[i].source&&v.label===b[i].label)
+function sameDetails(row: Row, c: Cell) {
+  const a = row.details ?? [],
+    b = c.related ?? [];
+  return (
+    a.length === b.length &&
+    a.every((v, i) => v.source === b[i].source && v.label === b[i].label)
+  );
 }
 function sameConditions(a: Cell["inherited"], b: Cell["inherited"]) {
   return (
@@ -271,13 +300,17 @@ export function completed(
           snapshot: { id: resultId, version: engine, result, stale: false },
         };
       if (c.ref?.cell !== id) return c;
-      const candidates = result.rows.flatMap((row) =>
-        sameConditions(row.conditions, c.inherited)&&sameDetails(row,c)
-          ? row.values
-              .filter((v) => v.source === c.source)
-              .map((v) => ({ branch: row.id, value: v.id }))
-          : [],
-      );
+      const candidates = branchesOf(result)
+        .filter(
+          (r) => (r.id === "difference") === (c.ref?.branch === "difference"),
+        )
+        .flatMap((row) =>
+          sameConditions(row.conditions, c.inherited) && sameDetails(row, c)
+            ? row.values
+                .filter((v) => v.source === c.source)
+                .map((v) => ({ branch: row.id, value: v.id }))
+            : [],
+        );
       if (candidates.length !== 1) return { ...c, missing: true };
       return {
         ...c,
@@ -304,8 +337,12 @@ export function follow(
       .filter(([k]) => names([parse(c.source)]).includes(k))
       .map(([k, d]) => [k, { ...d, value: "" }]),
   );
+  if (row.id === "difference") {
+    c.settings.vars = parent.settings.vars;
+    c.settings.xmax = "3";
+  }
   c.inherited = row.conditions;
-  c.related=row.details;
+  c.related = row.details;
   c.approx = parent.approx || approx;
   if (!approx && parent.snapshot)
     c.ref = {
@@ -348,10 +385,19 @@ export function expressions(c: Cell) {
   return es;
 }
 export function symbols(c: Cell, es: Expr[]) {
-  return names([...es,...constraints(c.settings), ...c.inherited.map((v) => parse(v.source)),...(c.related??[]).map(v=>parse(v.source))]);
+  return names([
+    ...es,
+    ...constraints(c.settings),
+    ...c.inherited.map((v) => parse(v.source)),
+    ...(c.related ?? []).map((v) => parse(v.source)),
+  ]);
 }
-export function optimizing(op:Op){return op==='minimize'||op==='maximize'}
-function constraints(s:Settings){return optimizing(s.op)?splitList(s.constraints,"constraints"):[]}
+export function optimizing(op: Op) {
+  return op === "minimize" || op === "maximize";
+}
+function constraints(s: Settings) {
+  return optimizing(s.op) ? splitList(s.constraints, "constraints") : [];
+}
 function conflict(conditions: Expr[]) {
   const ranges = new Map<
     string,
@@ -489,7 +535,9 @@ export function prepare(c: Cell) {
     "plot",
     "gradient",
     "jacobian",
-    "hessian","minimize","maximize",
+    "hessian",
+    "minimize",
+    "maximize",
   ].includes(s.op);
   const bad = (msg: string, field = "vars"): never => {
     throw new Diagnostic(msg, 0, 1, field);
@@ -503,8 +551,9 @@ export function prepare(c: Cell) {
     bad(s.op === "solve" ? "풀 변수를 선택하세요." : "변수를 선택하세요.");
   if (["diff", "plot"].includes(s.op) && vars.length !== 1)
     bad("변수 한 개를 선택하세요.");
-  const tests=constraints(s)
-  if(!tests.every(isCondition))bad("제약을 등식 또는 부등식으로 입력하세요.","constraints")
+  const tests = constraints(s);
+  if (!tests.every(isCondition))
+    bad("제약을 등식 또는 부등식으로 입력하세요.", "constraints");
   const assume = splitList(s.assume, "assume");
   const inherited = c.inherited.map((v) => ({
     origin: v.origin,
@@ -544,7 +593,15 @@ export function prepare(c: Cell) {
   )
     bad("미분 차수는 1부터 50까지입니다.", "order");
   return {
-    es,tests,related:s.op==="substitute"?(c.related??[]).map(v=>({label:v.label,expr:parse(v.source)})):[],
+    es,
+    tests,
+    related:
+      s.op === "substitute"
+        ? (c.related ?? []).map((v) => ({
+            label: v.label,
+            expr: parse(v.source),
+          }))
+        : [],
     declarations: shapes(
       es,
       Object.fromEntries(
@@ -565,7 +622,9 @@ export function prepare(c: Cell) {
             s,
             all.filter((x) => !vars.includes(x)),
           )
-        : optimizing(s.op)&&vars.length===1?plotSettings({...s,original:"",data:""},[]):null,
+        : optimizing(s.op) && vars.length === 1
+          ? plotSettings({ ...s, original: "", data: "" }, [])
+          : null,
   };
 }
 export type RequestData = ReturnType<typeof prepare>;

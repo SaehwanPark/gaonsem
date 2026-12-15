@@ -3,7 +3,7 @@
 import sympy as s
 from sympy.solvers.solveset import NonlinearError
 
-from .core import invalid, latex, normalized, result, row, substitute, symbol, values
+from .core import inline, invalid, latex, normalized, result, row, substitute, symbol, values
 
 
 def simplify_with(expr, tests):
@@ -94,17 +94,17 @@ class Solver:
             allowed.append(candidate)
             extra.append(pending)
             self.proof.append(
-              latex(s.Tuple(*candidate)) + " 원식 " + str(len(verified)) + "개에 대입 · 차이 0"
+              inline(s.Tuple(*candidate)) + " 원식 " + str(len(verified)) + "개에 대입 · 차이 0"
             )
             continue
           if any(v.is_zero is None for v in verified):
             partial = True
-            self.proof.append(latex(s.Tuple(*candidate)) + " 검산 미확인")
+            self.proof.append(inline(s.Tuple(*candidate)) + " 검산 미확인")
             continue
       except (TypeError, ValueError):
         partial = True
         continue
-      self.proof.append(latex(s.Tuple(*candidate)) + " 제외 · 원식 또는 정의 조건 불충족")
+      self.proof.append(inline(s.Tuple(*candidate)) + " 제외 · 원식 또는 정의 조건 불충족")
     if not allowed:
       if partial:
         self.unresolved(guards, "나머지 실수 범위의 해를 확인하지 못했습니다.")
@@ -139,7 +139,7 @@ class Solver:
       choices = values(*[("", v) for v in roots])
       if partial:
         self.proof.append(
-          "미해결 범위 " + latex(s.Complement(s.Reals, s.FiniteSet(*roots), evaluate=False))
+          "미해결 범위 " + inline(s.Complement(s.Reals, s.FiniteSet(*roots), evaluate=False))
         )
     else:
       answer = latex(s.Tuple(*self.variables)) + "=" + latex(s.Tuple(*allowed[0]))
@@ -180,7 +180,10 @@ class Solver:
             if j != r:
               m[j, :] = (m[j, :] - m[j, col] * m[r, :]).applyfunc(s.cancel)
           self.proof.append(
-            latex(pivot) + " ≠ 0인 경우 피벗으로 나누어 " + latex(self.variables[col]) + " 소거"
+            inline(pivot)
+            + " ≠ 0인 경우 피벗으로 나누어 "
+            + inline(self.variables[col])
+            + " 소거"
           )
           self.linear(m, g, (*pivots, col), col + 1)
         return
@@ -197,7 +200,7 @@ class Solver:
           self.linear(m, g, pivots, col)
         else:
           self.empty(g)
-          self.proof.append("모순행 0 = " + latex(rhs) + " · 우변이 0이 아닌 경우")
+          self.proof.append("모순행 0 = " + inline(rhs) + " · 우변이 0이 아닌 경우")
       return
     free = self.fresh(n - r) if n > r else []
     remaining = iter(free)

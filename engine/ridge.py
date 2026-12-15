@@ -2,7 +2,7 @@
 
 import sympy as s
 
-from .core import Reader, Unsupported, checked, latex, result, row, symbol, values
+from .core import Reader, Unsupported, checked, inline, latex, result, row, symbol, values
 from .extrema import undecided
 
 
@@ -83,7 +83,7 @@ def concrete(X, y, w, p, guards, proof, positive):
   if params.rows:
     proof.append(
       "자유변수 "
-      + ", ".join(latex(a) for a in free)
+      + ", ".join(inline(a) for a in free)
       + " ∈ ℝ · 영공간을 따라 같은 목적값입니다."
     )
   note = "여러 전역 최소점" if params.rows else "유일한 전역 최소점"
@@ -124,7 +124,7 @@ def ridge(node, w, ctx, guards):
   if any(w in test.free_symbols for _, test in guards):
     return undecided(["결정변수에 별도의 제약이 남아 있습니다."])
   proof = [
-    "정상방정식 · " + latex((X.T * X + p * s.Identity(w.rows)) * w) + "=" + latex(X.T * y),
+    "정상방정식 · " + inline((X.T * X + p * s.Identity(w.rows)) * w) + "=" + inline(X.T * y),
     "모든 계수에 같은 벌점을 적용했습니다. 헤시안은 그람 행렬과 벌점 행렬 합의 두 배입니다.",
   ]
   for test, positive in [(p > 0, True), (s.Eq(p, 0), False), (p < 0, None)]:

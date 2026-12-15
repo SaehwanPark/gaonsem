@@ -2,7 +2,7 @@
 
 import sympy as s
 
-from .core import Unsupported, latex, result, row, values
+from .core import Unsupported, inline, latex, result, row, values
 
 
 def decision(title, status, proof, answer="", choices=(), guards=()):
@@ -68,7 +68,7 @@ def extrema(f, x, tests, minimum):
   proof = []
   try:
     domain = domain_of(f, x, tests)
-    proof.append("실행 가능 범위 " + latex(domain))
+    proof.append("실행 가능 범위 " + inline(domain))
     if domain is s.EmptySet:
       return infeasible(proof)
     if f.free_symbols - {x}:
@@ -89,7 +89,7 @@ def extrema(f, x, tests, minimum):
       ]:
         v = s.limit(f, x, end, dir=side) if opened else f.subs(x, end)
         proof.append(
-          ("열린 끝의 극한 " if opened else "포함한 경계값 ") + latex(end) + " → " + latex(v)
+          ("열린 끝의 극한 " if opened else "포함한 경계값 ") + inline(end) + " → " + inline(v)
         )
         candidates.append((v, s.EmptySet if opened else s.FiniteSet(end)))
       interior = part.interior
@@ -108,7 +108,7 @@ def extrema(f, x, tests, minimum):
         return undecided(proof + ["미분이 불가능한 점을 모두 확인하지 못했습니다."])
       for t in corners:
         candidates.append((f.subs(x, t), s.FiniteSet(t)))
-        proof.append("미분 경계 후보 " + latex(t))
+        proof.append("미분 경계 후보 " + inline(t))
       chunks = interior - corners
       for segment in chunks.args if isinstance(chunks, s.Union) else [chunks]:
         if not isinstance(segment, s.Interval):
@@ -129,7 +129,7 @@ def extrema(f, x, tests, minimum):
           continue
         stationary = s.solveset(slope, x, domain=segment)
         if stationary is not s.EmptySet and not isinstance(stationary, s.FiniteSet):
-          return undecided(proof + ["정상점 집합의 완전성 미확인 · " + latex(stationary)])
+          return undecided(proof + ["정상점 집합의 완전성 미확인 · " + inline(stationary)])
         for t in stationary:
           candidates.append((f.subs(x, t), s.FiniteSet(t)))
           left = s.limit(s.sign(slope), x, t, dir="-")
@@ -143,7 +143,7 @@ def extrema(f, x, tests, minimum):
             if (left, right) == (1, -1)
             else "국소 판정 보류"
           )
-          proof.append("정상점 " + latex(t) + " · " + kind)
+          proof.append("정상점 " + inline(t) + " · " + kind)
     bound = (s.Min if minimum else s.Max)(*(v for v, _ in candidates))
     if bound in (s.oo, -s.oo):
       return unbounded(minimum, proof)

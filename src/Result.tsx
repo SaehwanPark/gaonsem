@@ -35,17 +35,18 @@ function Next({
   } catch {
     return null;
   }
-  const ops: Op[] =
-    v.source.startsWith("[") && !count
-      ? []
-      : count > 0
-        ? count === 1
-          ? ["substitute", "plot", "diff"]
-          : ["substitute", "diff"]
-        : ["numeric"];
+  const ops: Op[] = v.source.startsWith("[")
+    ? count
+      ? ["substitute"]
+      : []
+    : count > 0
+      ? count === 1
+        ? ["substitute", "plot", "diff"]
+        : ["substitute", "diff"]
+      : ["numeric"];
   return (
     <div className="line next">
-      {(r.values.length > 1 || v.label) && (
+      {r.values.length > 1 && (
         <MathText text={(v.label ? v.label + "=" : "") + v.latex} />
       )}
       {ops.map((op) => (
@@ -82,6 +83,17 @@ export function ResultView({ c, saved, copy, change, follow }: Actions) {
                 {snap.version !== engine ? " · 현재 엔진과 다름" : ""}
               </small>
             )}
+            {result.explore?.values.map((v) => (
+              <button
+                type="button"
+                key={v.id}
+                onClick={() => {
+                  if (result.explore) follow(result.explore, v, "plot");
+                }}
+              >
+                좌변 − 우변 그래프
+              </button>
+            ))}
             {result.rows.length > 1 && (
               <button type="button" onClick={() => copy({ c })}>
                 <Copy />
@@ -94,7 +106,7 @@ export function ResultView({ c, saved, copy, change, follow }: Actions) {
       {result.rows.map((r) => (
         <div key={r.id} className="answer">
           <div className="conclusion">
-            {r.label && <small>{r.label}</small>}
+            {r.label && r.label !== result.title && <small>{r.label}</small>}
             {r.answer && <MathText block text={r.answer} />}
             {r.approximate && (
               <>
@@ -143,16 +155,33 @@ export function ResultView({ c, saved, copy, change, follow }: Actions) {
               </button>
             </div>
           )}
-          {!!r.details?.length&&<div className="metrics">{r.details.map(v=><div key={v.id}><small>{v.label}</small><MathText text={v.latex} block/></div>)}</div>}
+          {!!r.details?.length && (
+            <div className="metrics">
+              {r.details.map((v) => (
+                <div key={v.id}>
+                  <small>{v.label}</small>
+                  <MathText text={v.latex} block />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       ))}
-      {result.graph && <Plot g={result.graph} change={change} disabled={stale} />}
+      {result.graph && (
+        <Plot g={result.graph} change={change} disabled={stale} />
+      )}
       {!!result.proof.length && (
         <details>
           <summary>검산과 근거</summary>
           <ul>
             {result.proof.map((t, i) => (
-              <li key={i}>{t}</li>
+              <li key={i}>
+                {t
+                  .split("$")
+                  .map((piece, n) =>
+                    n % 2 ? <MathText key={n} text={piece} /> : piece,
+                  )}
+              </li>
             ))}
           </ul>
         </details>

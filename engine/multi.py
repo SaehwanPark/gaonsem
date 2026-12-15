@@ -2,7 +2,7 @@
 
 import sympy as s
 
-from .core import Unsupported, latex, values
+from .core import Unsupported, inline, latex, values
 from .extrema import decision, infeasible, optimal, unattained, unbounded, undecided
 
 
@@ -57,7 +57,7 @@ def linear_program(f, xs, tests, minimum):
   z = s.Dummy("z", real=True)
   cs = inequalities(tests + [s.Eq(f, z)])
   allowed = interval(cs, [*xs, z], z)
-  proof.append("목적값 범위 " + latex(allowed))
+  proof.append("목적값 범위 " + inline(allowed))
   if allowed is s.EmptySet:
     return infeasible(proof)
   bound = allowed.inf if minimum else allowed.sup
@@ -110,7 +110,7 @@ def quadratic(f, xs, tests, minimum):
   free = [x for x in xs if x in base.free_symbols]
   reduced = s.expand(f.xreplace(dict(zip(xs, base, strict=True))))
   if free:
-    proof.append("축소한 목적식 " + latex(reduced))
+    proof.append("축소한 목적식 " + inline(reduced))
     objective = reduced if minimum else -reduced
     h = s.hessian(objective, free)
     if h.is_positive_semidefinite is False:
@@ -218,7 +218,7 @@ def kkt(f, xs, tests, minimum):
         point = s.Tuple(*(candidate[x] for x in xs))
         proof.append(
           "KKT 후보 "
-          + latex(point)
+          + inline(point)
           + " · 원제약, 정상성, 승수 부호와 상보성 확인 · 활성 제약 기울기의 선형독립성 "
           + ("확인" if licq else "불충족")
         )

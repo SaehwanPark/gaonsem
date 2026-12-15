@@ -7,7 +7,7 @@ from .plot import graph
 from .ridge import ridge
 
 
-def optimize(data, reader, ctx, f, variables, guards):
+def optimize(data, ctx, f, variables, guards):
   minimum = data["op"] == "minimize"
   if set(variables).intersection(ctx.given):
     raise Unsupported("결정변수의 지정값을 비우세요.")
