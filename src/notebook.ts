@@ -7,9 +7,11 @@ import {
   prepare,
   type Cell,
   type Doc,
+  type Graph,
 } from "./model";
 import { Queue, type Job, type Run } from "./queue";
 export class Notebook {
+  private previewJob?: { id: string; apply: (g: Graph) => void };
   private subscribers = new Set<() => void>();
   private queue = new Queue((job, status) => this.receive(job, status));
   private state = {
@@ -39,7 +41,39 @@ export class Notebook {
     for (const c of invalid) runs.delete(c.id);
     this.emit({ doc, runs, dirty: true });
   }
+  preview(c: Cell, apply: (g: Graph) => void) {
+    if (
+      !this.queue.idle ||
+      !linked(this.state.doc, c) ||
+      c.snapshot?.stale ||
+      !c.snapshot?.result.graph
+    )
+      return;
+    let input: Job["input"];
+    try {
+      input = prepare(c);
+    } catch {
+      return;
+    }
+    const id = crypto.randomUUID();
+    this.previewJob = { id, apply };
+    this.queue.push({
+      id,
+      cell: "preview:" + c.id,
+      rev: c.rev,
+      root: new URL("./runtime/", document.baseURI).href,
+      input,
+    });
+  }
   private receive(job: Job, status: Run) {
+    if (this.previewJob?.id === job.id) {
+      if (status.state === "queued" || status.state === "running") return;
+      const { apply } = this.previewJob;
+      this.previewJob = undefined;
+      if (status.state === "done" && status.result.graph)
+        apply(status.result.graph);
+      return;
+    }
     const { doc } = this.state;
     if (!doc.cells.some((c) => c.id === job.cell && c.rev === job.rev)) return;
     if (status.state === "done") {
@@ -48,6 +82,7 @@ export class Notebook {
     this.emit({ runs: new Map(this.state.runs).set(job.cell, status) });
   }
   load(doc: Doc) {
+    this.previewJob = undefined;
     this.queue.clear();
     this.emit({
       doc,

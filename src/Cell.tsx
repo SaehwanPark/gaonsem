@@ -1,3 +1,4 @@
+import { optimizing } from "./model";
 import { Symbols } from "./Symbols";
 import { lazy, Suspense, useRef, useState } from "react";
 import {
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 import {
   type Cell,
+  type Graph,
   type Settings,
   type Row,
   type Value,
@@ -34,6 +36,7 @@ type Props = {
   number: string;
   status?: Run;
   saved: boolean;
+  preview: (cell: Cell, apply: (g: Graph) => void) => void;
   blocked: boolean;
   parent?: string;
   upstream?: Cell;
@@ -85,6 +88,7 @@ export function NotebookCell({
   number,
   status,
   saved,
+  preview,
   blocked,
   parent,
   upstream,
@@ -96,6 +100,18 @@ export function NotebookCell({
   copy,
 }: Props) {
   const s = c.settings;
+  const [draft, setDraft] = useState<{ rev: number; graph: Graph }>();
+  const generation = useRef(0);
+  function sample(patch?: Partial<Settings>) {
+    const token = ++generation.current;
+    if (!patch) {
+      setDraft(undefined);
+      return;
+    }
+    preview({ ...c, settings: { ...s, ...patch } }, (graph) => {
+      if (generation.current === token) setDraft({ rev: c.rev, graph });
+    });
+  }
   const [assume, setAssume] = useState(!!s.assume);
   const source = useRef<HTMLTextAreaElement>(null);
   const last = useRef("");
@@ -109,6 +125,8 @@ export function NotebookCell({
     "jacobian",
     "gradient",
     "hessian",
+    "minimize",
+    "maximize",
   ].includes(s.op);
   const params = all.filter((k) => !hasVars || !selected.includes(k));
   const busy = status?.state === "running" || status?.state === "queued";
@@ -141,7 +159,7 @@ export function NotebookCell({
     add(follow(c, r, v, op, approx));
   }
   const math = c.kind === "math";
-  const visual = c.visual && !/[\n;]/.test(c.source);
+  const visual = c.visual && !/\n/.test(c.source);
   return (
     <article
       id={c.id}
@@ -195,7 +213,7 @@ export function NotebookCell({
                 type="button"
                 aria-pressed={visual}
                 disabled={
-                  /[\n;]/.test(c.source) || (!!c.source && !latex && !visual)
+                  /\n/.test(c.source) || (!!c.source && !latex && !visual)
                 }
                 onClick={() => edit({ visual: true })}
               >
@@ -261,6 +279,7 @@ export function NotebookCell({
                       edit({
                         source: link.source,
                         inherited: link.inherited,
+                        related: link.related,
                         ref: link.ref,
                         missing: false,
                         visual: false,
@@ -353,7 +372,9 @@ export function NotebookCell({
                     ? "미지수"
                     : s.op === "plot"
                       ? "가로축"
-                      : "변수"}
+                      : optimizing(s.op)
+                        ? "결정변수"
+                        : "변수"}
                 </small>
                 {all.map((k) => (
                   <button
@@ -368,6 +389,8 @@ export function NotebookCell({
                           "jacobian",
                           "gradient",
                           "hessian",
+                          "minimize",
+                          "maximize",
                         ].includes(s.op)
                           ? s.vars.includes(k)
                             ? s.vars.filter((v) => v !== k)
@@ -433,6 +456,18 @@ export function NotebookCell({
               가정{s.assume && !assume ? " 있음" : ""}
             </button>
           </div>
+          {optimizing(s.op) && (
+            <label className="wide">
+              제약
+              <input
+                data-field="constraints"
+                aria-label="제약"
+                placeholder="예) 0<x<1 또는 x+y=1, y>=0"
+                value={s.constraints}
+                onChange={(e) => change({ constraints: e.target.value })}
+              />
+            </label>
+          )}
           {assume && (
             <label className="wide">
               가정
@@ -445,7 +480,12 @@ export function NotebookCell({
             </label>
           )}
           {s.op === "plot" && (
-            <PlotControls s={s} params={params} change={change} />
+            <PlotControls
+              s={s}
+              params={params}
+              change={change}
+              sample={sample}
+            />
           )}
           <div className="bar execute">
             <div role="status" className="feedback">
@@ -486,6 +526,7 @@ export function NotebookCell({
             )}
           </div>
           <ResultView
+            preview={draft?.rev === c.rev ? draft.graph : undefined}
             c={c}
             saved={saved}
             copy={copy}

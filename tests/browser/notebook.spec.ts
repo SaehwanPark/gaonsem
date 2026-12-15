@@ -172,7 +172,11 @@ test("자료와 슬라이더 선택값, 정적 미리보기, 손상된 파일 �
   const c = page.locator("article");
   await run(c);
   const slider = c.getByLabel("a 슬라이더");
-  await slider.press("ArrowRight");
+  await slider.focus();
+  await page.keyboard.down("ArrowRight");
+  await expect(c.getByText(/슬라이더 미리보기/)).toBeVisible();
+  await expect(c.getByLabel("a current")).toHaveValue("1");
+  await page.keyboard.up("ArrowRight");
   await expect(c.getByLabel("a current")).toHaveValue("1.5");
   await slider.press("ArrowRight");
   await expect(c.getByLabel("a current")).toHaveValue("2");
@@ -200,6 +204,34 @@ test("자료와 슬라이더 선택값, 정적 미리보기, 손상된 파일 �
   });
   await expect(page.getByRole("alert")).toContainText("열기 실패");
   await expect(c.locator("tbody tr")).toHaveCount(4);
+  await page.getByRole("button", { name: "내보내기", exact: true }).click();
+  const report = page.getByRole("dialog").locator("textarea");
+  await expect(report).toHaveValue(/매개변수 \$a=2\$/);
+  await expect(report).toHaveValue(/\| 3 \| 7 \| 7 \|/);
+});
+test("분수 좌표가 제외점과 같으면 관측값을 유지하고 예측은 비운다", async ({
+  page,
+}) => {
+  const c = page.locator("article");
+  await c.locator(".source").fill("(3t-1)/(3t-1)");
+  await command(c, "plot");
+  await c.locator(".plot-controls summary").click();
+  await c.getByLabel("관측 자료").fill("1/3, 2.00\n1/2, 1.00");
+  await run(c);
+  await expect(c.locator(".chart circle")).toHaveCount(1);
+  await expect(c.locator("tbody tr").first().locator("td")).toHaveText([
+    "1/3",
+    "2.00",
+    "정의되지 않음",
+  ]);
+  await expect(c.locator("tbody tr td:last-child")).toHaveText([
+    "정의되지 않음",
+    "1",
+  ]);
+  await page.getByRole("button", { name: "내보내기", exact: true }).click();
+  const report = page.getByRole("dialog").locator("textarea");
+  await expect(report).toHaveValue(/가로축 \$t\\in/);
+  await expect(report).toHaveValue(/\| 1\/3 \| 2\.00 \| 정의되지 않음 \|/);
 });
 test("좁은 화면의 1/x 그래프는 0에서 끊어진다", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
@@ -271,4 +303,47 @@ test("이차식의 양의 근과 매개변수 조건을 같이 전달한다", as
   await child.getByLabel("대입값").fill("a=0,b=0");
   await run(child);
   await expect(child.locator("h3")).toContainText("선택한 답");
+});
+test("시각 모드에서 분수를 직접 입력해 실행한다", async ({ page }) => {
+  await page.getByRole("button", { name: "수식", exact: true }).click();
+  const editor = page.locator("math-field");
+  await editor.click();
+  await expect(editor).toBeFocused();
+  await page.keyboard.type("1");
+  await expect(page.locator(".interpret .math").first()).toHaveAttribute(
+    "data-tex",
+    "1",
+  );
+  await page.keyboard.press("Slash");
+  await page.keyboard.type("3");
+  await expect(page.locator(".interpret .math").first()).toHaveAttribute(
+    "data-tex",
+    "\\frac{1}{3}",
+  );
+  await run(page.locator("article"));
+  await expect(page.locator(".conclusion .math")).toHaveAttribute(
+    "data-tex",
+    "\\frac{1}{3}",
+  );
+  await page.getByRole("button", { name: "LaTeX", exact: true }).click();
+  await expect(page.locator(".source")).toHaveValue(/frac/);
+});
+test("미해결 범위에서 잔차 그래프로 이동하고 원문과 연결을 유지한다", async ({
+  page,
+}) => {
+  const root = page.locator("article").first();
+  await root.locator(".source").fill("\\sin(x)=x/2");
+  await run(root);
+  await root.getByRole("button", { name: "좌변 − 우변 그래프" }).click();
+  const graph = page.locator("article").last();
+  await run(graph);
+  await expect(graph.locator(".curve")).toHaveCount(1);
+  await expect(graph.locator(".actions .next")).toHaveCount(0);
+  const saved = page.waitForEvent("download");
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  const path = await (await saved).path();
+  await page.locator("input[type=file]").setInputFiles(path);
+  await expect(graph.locator(".result")).toContainText("저장 당시");
+  await root.locator(".source").fill("x=0");
+  await expect(graph.locator(".result")).toContainText("재계산 필요");
 });

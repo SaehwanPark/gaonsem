@@ -48,8 +48,9 @@ def segments(domain):
 def graph(expr, x, guards, settings):
   mapping = {symbol(k): s.Rational(str(v)) for k, v in settings["values"].items()}
   expr = substitute(expr, mapping)
-  first, last = settings["x"]
-  domain = s.Interval(s.Rational(str(first)), s.Rational(str(last)))
+  left, right = (s.Rational(str(t)) for t in settings["x"])
+  first, last = float(left), float(right)
+  domain = s.Interval(left, right)
   uncertain = False
   holes = []
   breaks = []
@@ -82,8 +83,10 @@ def graph(expr, x, guards, settings):
           pass
   fn = evaluator(expr, x)
   points = []
-  for t, y in settings["points"]:
-    inside = domain.contains(s.Rational(str(t))) is s.true
+  for raw_x, raw_y in settings["points"]:
+    coordinate = s.Rational(str(raw_x))
+    inside = all(substitute(test, {**mapping, x: coordinate}) is s.true for _, test in guards)
+    t, y = float(coordinate), float(s.Rational(str(raw_y)))
     points.append([t, y, safe(fn, t) if inside and not uncertain else None])
 
   def sample(f):
@@ -124,7 +127,10 @@ def graph(expr, x, guards, settings):
         return ""
       mid = (p[0] + q[0]) / 2
       y = safe(f, mid)
-      if y is None or abs(y - (p[1] + q[1]) / 2) > (top - bottom) / 180:
+      if y is None:
+        uncertain = True
+        return "M" + px(q)
+      if abs(y - (p[1] + q[1]) / 2) > (top - bottom) / 180:
         if n >= 6:
           uncertain = True
           return "M" + px(q)

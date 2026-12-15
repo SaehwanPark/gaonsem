@@ -1,0 +1,71 @@
+import pytest
+import sympy as s
+
+from engine.core import symbol
+from engine.extrema import extrema
+from engine.multi import multivariate
+from engine.ridge import concrete
+
+x, y = map(symbol, "xy")
+
+
+@pytest.mark.parametrize(
+  ("f", "tests", "kind", "bound"),
+  [
+    (x, [x > 0, x < 1], "limit", "0"),
+    ((x - 2) ** 2, [x > 0, x < 1], "limit", "1"),
+    ((x - 2) ** 2, [x > 0, x <= 1], "optimal", "x=1"),
+    (x, [x >= 1, x <= 0], "infeasible", r"\varnothing"),
+    (x, [], "unbounded", r"-\infty"),
+    (s.Abs(x - 2), [], "optimal", "x=2"),
+    (s.sqrt(x), [], "optimal", "x=0"),
+    (1 / x, [x > 0], "limit", "0"),
+    (x**2, [s.Ne(x, 0)], "limit", "0"),
+    ((x - 1) ** 2, [s.Eq(x, 2)], "optimal", "x=2"),
+  ],
+)
+def test_intervals(f, tests, kind, bound):
+  r = extrema(f, x, tests, True)["rows"][0]
+  assert r["status"] == kind
+  assert bound in r["answer"]
+  if kind != "optimal":
+    assert r["values"] == []
+
+
+def test_stationary_point():
+  assert "국소 극값이 아님" in "".join(extrema(x**3, x, [], True)["proof"])
+
+
+def test_optimal_set():
+  eq = multivariate(x * x + y * y, [x, y], [s.Eq(x + y, 1)], True)
+  assert eq["rows"][0]["answer"].count(r"\frac{1}{2}") == 3
+  face = multivariate(x + y, [x, y], [x >= 0, y >= 0, x + y <= 1], False)
+  assert "여러" in face["title"]
+  assert "y=1 - x" in face["rows"][0]["answer"]
+  assert "0, 1" in face["rows"][0]["answer"]
+  for f, tests, kind in [
+    (x, [x >= 1, x <= 0], "infeasible"),
+    (x, [x > 1, y > 0], "limit"),
+    (x + y, [], "unbounded"),
+    (x * y, [], "unbounded"),
+    (x * x + y, [], "unbounded"),
+    (x * x, [], "optimal"),
+    (x * x + y * y, [x + y >= 1], "optimal"),
+    (-x * x, [x + y >= 1], "undecided"),
+  ]:
+    assert multivariate(f, [x, y], tests, True)["rows"][0]["status"] == kind
+
+
+def test_ridge():
+  w = s.MatrixSymbol("w", 2, 1)
+  target = s.ImmutableMatrix([2, 4])
+  for X, p, expected in [
+    (s.eye(2), 1, "[1;2]"),
+    (s.Matrix([[1, 1], [2, 2]]), 10, "[(1/2);(1/2)]"),
+  ]:
+    r = concrete(X, target, w, s.Integer(p), [], [], True)
+    assert r["values"][0]["source"] == expected
+    assert [v["source"] for v in r["details"]] == ["[1;2]", "[-1;-2]", "5", "5", "10"]
+  r = concrete(s.Matrix([[1, 1], [2, 2]]), target, w, s.S.Zero, [], [], False)
+  assert "여러" in r["label"]
+  assert r["details"][-1]["source"] == "0"

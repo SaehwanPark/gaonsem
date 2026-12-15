@@ -65,21 +65,39 @@ for (const [i, c] of [..."αβγδεζηθικλμνξοπρστυφχψω"].ent
 const funcs = ["sqrt", "sin", "cos", "ln", "log", "exp", "abs"];
 for (const f of funcs) aliases.set("\\" + f, f);
 const tokenRe =
-  /\s+|\\(?:left|right|,|;|!|quad| )|\\mathbb\{Z\}|\\[a-zA-Z]+|\\\||\d+(?:\.\d+)?|\.\d+|sqrt|sin|cos|exp|abs|log|ln|lambda|alpha|beta|gamma|theta|<=|>=|!=|\|\||./gsu;
+  /\\(?:begin|end)\{(?:p|b)?matrix\}|\\\\|\\exponentialE|\\operatorname\{(?:sin|cos|exp|ln|abs)\}|\s+|\\(?:left|right|,|;|!|quad| )|\\mathbb\{Z\}|\\[a-zA-Z]+|\\\||\d+(?:\.\d+)?|\.\d+|sqrt|sin|cos|exp|abs|log|ln|lambda|alpha|beta|gamma|theta|<=|>=|!=|\|\||./gsu;
 type Token = { text: string; start: number; end: number };
 function tokenize(s: string) {
   if (s.length > 4096)
     throw new Diagnostic("한 수식은 4096자까지 입력할 수 있습니다.", 4096);
   const tokens: Token[] = [];
+  const environments: string[] = [];
   for (const m of s.matchAll(tokenRe)) {
     const raw = m[0];
     if (/^\s|^\\(left|right|,|;|!|quad| )$/.test(raw)) continue;
+    let text = aliases.get(raw) ?? raw;
+    if (raw.startsWith("\\operatorname{")) text = raw.slice(14, -1);
+    if (raw.startsWith("\\begin{")) {
+      environments.push(raw.slice(6));
+      text = "[";
+    } else if (raw.startsWith("\\end{")) {
+      if (environments.pop() !== raw.slice(4))
+        throw new Diagnostic(
+          "행렬의 시작과 끝을 맞추세요.",
+          m.index,
+          m.index + raw.length,
+        );
+      text = "]";
+    } else if (environments.length && raw === "&") text = ",";
+    else if (environments.length && raw === "\\\\") text = ";";
     tokens.push({
-      text: aliases.get(raw) ?? raw,
+      text,
       start: m.index,
       end: m.index + raw.length,
     });
   }
+  if (environments.length)
+    throw new Diagnostic("행렬의 끝을 입력하세요.", s.length, s.length);
   tokens.push({ text: "", start: s.length, end: s.length });
   return tokens;
 }
@@ -137,6 +155,27 @@ function read(source: string) {
     if (brace) expect("}");
     return value;
   }
+  // MathLive omits braces around single TeX tokens, including both digits of a fraction.
+  function argument(message: string): Expr {
+    if (peek() === "{") return group("{", "}", message);
+    const token = tokens[i];
+    if (/^\d+$/.test(token.text)) {
+      if (token.text.length === 1) take();
+      else
+        tokens[i] = {
+          ...token,
+          text: token.text.slice(1),
+          start: token.start + 1,
+        };
+      return node("num", [], token.start, token.start + 1, token.text[0]);
+    }
+    if (symbol(token.text)) {
+      take();
+      return node("sym", [], token.start, token.end, token.text);
+    }
+    if (["frac", "sqrt"].includes(token.text)) return primary();
+    fail(message);
+  }
   function primary(): Expr {
     const { text: t, start, end } = tokens[i];
     if (t === "(" || t === "{") return group(t, t === "(" ? ")" : "}");
@@ -152,26 +191,37 @@ function read(source: string) {
     }
     if (t === "frac") {
       take();
-      const a = group("{", "}", "분자를 입력하세요.");
-      const b = group("{", "}", "분모와 닫는 중괄호가 필요합니다.");
+      const a = argument("분자를 입력하세요.");
+      const b = argument("분모와 닫는 중괄호가 필요합니다.");
       return node("/", [a, b], start, b.end);
     }
     if (funcs.includes(t)) {
       take();
       const arg =
-        t === "sqrt" && peek() === "{" ? group("{", "}") : group("(", ")");
+        t === "sqrt" && peek() !== "("
+          ? argument("제곱근 안의 식을 입력하세요.")
+          : group("(", ")");
       return node(t === "log" ? "ln" : t, [arg], start, arg.end);
     }
     if (t === "|" || t === "‖") {
       delimiters.push(t);
       const arg = group(t, t);
       delimiters.pop();
+      let norm = "";
       if (t === "‖" && eat("_")) {
+        norm = "2";
         const brace = eat("{");
-        if (!eat("F") && !eat("2")) fail("2 또는 F 노름을 선택하세요.");
+        if (eat("F")) norm = "F";
+        else if (!eat("2")) fail("2 또는 F 노름을 선택하세요.");
         if (brace) expect("}");
       }
-      return node(t === "|" ? "abs" : "norm", [arg], start, tokens[i - 1].end);
+      return node(
+        t === "|" ? "abs" : "norm",
+        [arg],
+        start,
+        tokens[i - 1].end,
+        norm,
+      );
     }
     if (eat("[")) {
       const values: Expr[] = [];
@@ -338,7 +388,9 @@ export function tex(e: Expr, parent = 0): string {
     case "abs":
       return "\\left|" + tex(a) + "\\right|";
     case "norm":
-      return "\\left\\|" + tex(a) + "\\right\\|";
+      return (
+        "\\left\\|" + tex(a) + "\\right\\|" + (value ? "_{" + value + "}" : "")
+      );
     case "transpose":
       out = tex(a, p) + "^T";
       break;

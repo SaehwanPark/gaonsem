@@ -63,6 +63,12 @@ function App() {
   );
   const file = useRef<HTMLInputElement>(null);
   const [menu, showMenu] = useState(innerWidth >= 940);
+  useEffect(() => {
+    const wide = matchMedia("(min-width:940px)");
+    const resize = () => showMenu(wide.matches);
+    wide.addEventListener("change", resize);
+    return () => wide.removeEventListener("change", resize);
+  }, []);
   const [modal, setModal] = useState<"examples" | "export" | Selection>();
   const [alert, announce] = useState("");
   const close = () => setModal(undefined);
@@ -265,6 +271,7 @@ function App() {
               <NotebookCell
                 key={c.id}
                 c={c}
+                preview={(cell, apply) => book.preview(cell, apply)}
                 number={ordinal(i)}
                 status={runs.get(c.id)}
                 saved={!!c.snapshot && saved.has(c.snapshot.id)}

@@ -3,7 +3,7 @@
 import sympy as s
 from sympy.solvers.solveset import NonlinearError
 
-from .core import invalid, latex, normalized, result, row, substitute, symbol, values
+from .core import inline, invalid, latex, normalized, result, row, substitute, symbol, values
 
 
 def simplify_with(expr, tests):
@@ -12,6 +12,12 @@ def simplify_with(expr, tests):
     if not isinstance(test, s.Equality):
       continue
     d = test.lhs - test.rhs
+    # A repeated quadratic root has residual -D/(4a). The original domain
+    # is checked separately, so a constant multiple of D in the numerator vanishes.
+    if isinstance(expr, s.Expr) and expr != 0 and d != 0:
+      ratio = s.cancel(s.together(expr).as_numer_denom()[0] / d)
+      if ratio.is_finite is True and not ratio.free_symbols:
+        return s.S.Zero
     for v in sorted(d.free_symbols, key=str):
       if d.is_polynomial(v) and s.degree(d, v) == 1 and d.expand().coeff(v).is_zero is False:
         expr = expr.subs(v, -d.subs(v, 0) / d.expand().coeff(v))
@@ -80,6 +86,7 @@ class Solver:
     extra = []
     for candidate in candidates:
       mapping = dict(zip(self.variables, candidate, strict=True))
+      shown = inline(candidate[0] if len(candidate) == 1 else s.Tuple(*candidate))
       pending = []
       try:
         verified = [simplify_with(substitute(f, mapping), tests) for f in self.originals]
@@ -93,18 +100,16 @@ class Solver:
           if all(v == 0 for v in verified) and not any(invalid(x) for x in candidate):
             allowed.append(candidate)
             extra.append(pending)
-            self.proof.append(
-              latex(s.Tuple(*candidate)) + " 원식 " + str(len(verified)) + "개에 대입 · 차이 0"
-            )
+            self.proof.append(shown + " 원식 " + str(len(verified)) + "개에 대입 · 차이 0")
             continue
           if any(v.is_zero is None for v in verified):
             partial = True
-            self.proof.append(latex(s.Tuple(*candidate)) + " 검산 미확인")
+            self.proof.append(shown + " 검산 미확인")
             continue
       except (TypeError, ValueError):
         partial = True
         continue
-      self.proof.append(latex(s.Tuple(*candidate)) + " 제외 · 원식 또는 정의 조건 불충족")
+      self.proof.append(shown + " 제외 · 원식 또는 정의 조건 불충족")
     if not allowed:
       if partial:
         self.unresolved(guards, "나머지 실수 범위의 해를 확인하지 못했습니다.")
@@ -139,7 +144,7 @@ class Solver:
       choices = values(*[("", v) for v in roots])
       if partial:
         self.proof.append(
-          "미해결 범위 " + latex(s.Complement(s.Reals, s.FiniteSet(*roots), evaluate=False))
+          "미해결 범위 " + inline(s.Complement(s.Reals, s.FiniteSet(*roots), evaluate=False))
         )
     else:
       answer = latex(s.Tuple(*self.variables)) + "=" + latex(s.Tuple(*allowed[0]))
@@ -180,7 +185,10 @@ class Solver:
             if j != r:
               m[j, :] = (m[j, :] - m[j, col] * m[r, :]).applyfunc(s.cancel)
           self.proof.append(
-            latex(pivot) + " ≠ 0인 경우 피벗으로 나누어 " + latex(self.variables[col]) + " 소거"
+            inline(pivot)
+            + " ≠ 0인 경우 피벗으로 나누어 "
+            + inline(self.variables[col])
+            + " 소거"
           )
           self.linear(m, g, (*pivots, col), col + 1)
         return
@@ -197,7 +205,7 @@ class Solver:
           self.linear(m, g, pivots, col)
         else:
           self.empty(g)
-          self.proof.append("모순행 0 = " + latex(rhs) + " · 우변이 0이 아닌 경우")
+          self.proof.append("모순행 0 = " + inline(rhs) + " · 우변이 0이 아닌 경우")
       return
     free = self.fresh(n - r) if n > r else []
     remaining = iter(free)
@@ -217,19 +225,22 @@ class Solver:
         self.linear(s.Matrix([[b, -c]]), g)
         continue
       d = s.factor(b * b - 4 * a * c) if b != 0 else s.cancel(-c / a)
-      for positive, g1 in partition(s.Gt(d, 0), g):
-        if positive:
+      # With a nonzero leading coefficient, -c/a vanishes exactly when c does.
+      for sign, test in [(1, s.Gt(d, 0)), (0, s.Eq(d if b != 0 else c, 0)), (-1, s.Lt(d, 0))]:
+        known = check(test, [t for _, t in g])
+        if known is s.false:
+          continue
+        branch = g + ([] if known is s.true else [("branch", known)])
+        if sign == 1:
           roots = [
-            (-b + sign * s.sqrt(d)) / (2 * a) if b != 0 else sign * s.sqrt(d)
-            for sign in (-1, 1)
+            (-b + direction * s.sqrt(d)) / (2 * a) if b != 0 else direction * s.sqrt(d)
+            for direction in (-1, 1)
           ]
-          self.answer([[v] for v in roots], g1)
+          self.answer([[v] for v in roots], branch)
+        elif sign == 0:
+          self.answer([[-b / (2 * a)]], branch)
         else:
-          for zero, g2 in partition(s.Eq(d, 0), g1):
-            if zero:
-              self.answer([[-b / (2 * a)]], g2)
-            else:
-              self.empty(g2)
+          self.empty(branch)
 
   def run(self):
     reduced = [s.cancel(f).as_numer_denom()[0] for f in self.originals]

@@ -1,9 +1,15 @@
 import { useRef, useState } from "react";
 import { Check, Copy, Download } from "lucide-react";
-import { commands, type Cell, type Doc, type Row } from "./model";
+import {
+  commands,
+  expressions,
+  observationRows,
+  type Cell,
+  type Doc,
+  type Row,
+} from "./model";
 import { MathText, Modal } from "./shared";
-import { tex } from "./parser";
-import { expressions } from "./model";
+import { display, names, tex } from "./parser";
 
 export function download(
   name: string,
@@ -50,8 +56,10 @@ export function markdown(
   const meta = [
     commands[c.settings.op],
     c.settings.vars.join(", "),
-    c.settings.bindings,
-    c.settings.constraints,
+    c.settings.op === "substitute" ? c.settings.bindings : "",
+    ["minimize", "maximize"].includes(c.settings.op)
+      ? c.settings.constraints
+      : "",
     c.settings.assume,
   ]
     .filter(Boolean)
@@ -59,7 +67,9 @@ export function markdown(
   const out = [(f ? "원식 $" + f + "$" : "원문 " + c.source) + " · " + meta];
   for (const [k, d] of Object.entries(c.settings.table)) {
     out.push(
-      k +
+      "$" +
+        display(k).trim() +
+        "$" +
         " · " +
         (d.kind === "scalar" ? "실수" : d.rows + " × " + d.cols) +
         (d.symmetric ? " · 대칭" : "") +
@@ -68,16 +78,67 @@ export function markdown(
   }
   if (c.approx) out.push("근사 입력 · 정확도 미확인");
   if (c.snapshot?.stale) return out.concat("재계산 필요").join("\n\n");
-  if (c.snapshot) out.push(c.snapshot.result.title);
+  if (c.snapshot) out.push("**" + c.snapshot.result.title + "**");
+  const g = c.snapshot?.result.graph;
+  if (g) {
+    const axis =
+      c.settings.vars[0] ?? (f ? names(expressions(c))[0] : undefined) ?? "x";
+    out.push(
+      "가로축 $" +
+        display(axis).trim() +
+        "\\in [" +
+        [c.settings.xmin, c.settings.xmax].join(", ") +
+        "]$",
+    );
+    if (c.settings.op === "plot") {
+      const parameters = Object.entries(c.settings.sliders)
+        .filter(([, v]) => v.current !== "")
+        .map(([k, v]) => "$" + display(k).trim() + "=" + v.current + "$");
+      if (parameters.length) out.push("매개변수 " + parameters.join(", "));
+    }
+    if (g.holes.length)
+      out.push(
+        "제외점 " + g.holes.map((p) => "$(" + p.join(", ") + ")$").join(", "),
+      );
+    if (g.breaks.length) out.push("연결 끊김 " + g.breaks.join(", "));
+    if (g.uncertain) out.push("일부 구간 연결 미확인");
+    if (g.points.length) {
+      const records = observationRows(c.settings.data);
+      const body = g.points.map(([t, y, f], i) => {
+        const [rawX, rawY] = records[i] ?? [];
+        return (
+          "| " +
+          (rawX ?? t) +
+          " | " +
+          (rawY ?? y) +
+          " | " +
+          (f === null ? "정의되지 않음" : String(Number(f.toPrecision(8)))) +
+          " |"
+        );
+      });
+      out.push(
+        [
+          "| 가로 좌표 | 관측값 | 예측 (근사) |",
+          "| ---: | ---: | ---: |",
+          ...body,
+        ].join("\n"),
+      );
+    }
+  }
   for (const r of rows) {
-    if (r.label) out.push(r.label);
+    if (r.label && r.label !== c.snapshot?.result.title) out.push(r.label);
     if (formula(r)) out.push("$$\n" + formula(r) + "\n$$");
+    for (const v of r.details ?? []) out.push(v.label + " $" + v.latex + "$");
     if (r.approximate)
       out.push("$\\approx " + r.approximate.decimal + "$ · " + precision(r));
     for (const cond of r.conditions.filter((x) => x.origin === "domain"))
-      out.push("원식의 정의 조건 $" + cond.latex + "$을 유지합니다.");
+      out.push("원식의 정의 조건은 $" + cond.latex + "$입니다.");
   }
-  if (all && c.snapshot?.result.proof.length)
+  if (
+    (all ||
+      rows.some((r) => r.status === "partial" || r.status === "unresolved")) &&
+    c.snapshot?.result.proof.length
+  )
     out.push(
       "검산과 근거\n\n" +
         c.snapshot.result.proof.map((t) => "- " + t).join("\n"),
@@ -85,9 +146,19 @@ export function markdown(
   return out.join("\n\n");
 }
 export function exportDoc(doc: Doc) {
-  return ["# " + doc.name, ...doc.cells.map((c) => markdown(c))].join(
-    "\n\n---\n\n",
-  );
+  return [
+    "# " + doc.name,
+    ...doc.cells.map((c, i) =>
+      c.kind === "text"
+        ? c.source
+        : "## " +
+          String(i + 1).padStart(2, "0") +
+          " · " +
+          commands[c.settings.op] +
+          "\n\n" +
+          markdown(c),
+    ),
+  ].join("\n\n");
 }
 export type Selection = { c: Cell; r?: Row };
 export function CopyDialog({
@@ -110,6 +181,9 @@ export function CopyDialog({
             [
               x.label ? "\\text{" + x.label + "}" : "",
               formula(x),
+              ...(x.details ?? []).map(
+                (v) => "\\text{" + v.label + "}=" + v.latex,
+              ),
               x.approximate
                 ? "\\approx " +
                   x.approximate.decimal +
@@ -161,6 +235,12 @@ export function CopyDialog({
             <div key={x.id}>
               {x.label}
               <MathText text={formula(x)} block />
+              {x.details?.map((v) => (
+                <div key={v.id}>
+                  {v.label}
+                  <MathText text={v.latex} block />
+                </div>
+              ))}
               {x.approximate && (
                 <>
                   ≈ {x.approximate.decimal} · {precision(x)}

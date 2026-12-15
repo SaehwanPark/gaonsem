@@ -54,6 +54,23 @@ describe("입력과 검증", () => {
     const render = tex(parse(input));
     expect(tex(parse(render))).toBe(render);
   });
+  test("자료의 분수 좌표와 매개변수는 반올림하지 않고 전달", () => {
+    const c = cell("a x", {
+      op: "plot",
+      vars: ["x"],
+      data: "1/3, 1.00\n1/2\t0.2",
+      sliders: { a: { min: "0", max: "1", step: "1/3", current: "1/3" } },
+    });
+    expect(prepare(c).plot).toMatchObject({
+      points: [
+        ["1/3", "1.00"],
+        ["1/2", "0.2"],
+      ],
+      values: { a: "1/3" },
+    });
+    c.settings.data = "\t2";
+    expect(() => prepare(c)).toThrow("1행 1열");
+  });
   test("해석과 연산 설정의 오류를 워커 이전에 구별", () => {
     expect(() => prepare(cell("ax=b", { op: "solve" }))).toThrow("풀 변수");
     expect(() => prepare(cell("x", { assume: "x>0,x=0" }))).toThrow("충돌");
@@ -186,4 +203,26 @@ test("행렬의 안쪽 차원과 슬라이더에 무관한 기호 차원", () =>
       }),
     ).declarations,
   ).toHaveLength(3);
+});
+test("시각 편집기의 단일 토큰과 행렬 환경도 전체 입력을 소비한다", () => {
+  expect(tex(parse("\\frac13+x^2"))).toBe(tex(parse("1/3+x^2")));
+  expect(tex(parse("\\sqrt2"))).toBe(tex(parse("\\sqrt{2}")));
+  expect(tex(parse("\\frac{x}2"))).toBe(tex(parse("x/2")));
+  expect(tex(parse("\\operatorname{sin}(x)"))).toBe(tex(parse("sin(x)")));
+  const matrix = tex(parse("[1,2;0,3]"));
+  expect(tex(parse(matrix))).toBe(matrix);
+  expect(() => parse("\\begin{pmatrix}1&2\\end{matrix}")).toThrow();
+});
+test("가정의 모순을 십진 반올림 없이 검사한다", () => {
+  for (const assume of [
+    "x>1/3,x<=1/3",
+    "x=0.1,x!=1/10",
+    "x>9007199254740993,x<9007199254740992",
+    "x∈ℤ,x>-1.4,x<-0.8,x!=-1",
+  ]) {
+    expect(() => prepare(cell("x", { assume }))).toThrow("가정이 충돌");
+  }
+  expect(() =>
+    prepare(cell("x", { assume: "x>9007199254740992,x<9007199254740993" })),
+  ).not.toThrow();
 });

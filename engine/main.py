@@ -8,6 +8,7 @@ from .core import (
   Unsupported,
   assumptions,
   checked,
+  inline,
   invalid,
   latex,
   result,
@@ -17,6 +18,7 @@ from .core import (
   values,
 )
 from .numeric import numeric
+from .optimization import optimize
 from .plot import graph
 from .solve import Solver
 
@@ -52,7 +54,7 @@ def differentiate(f, x, order, guards, proof):
   denominator = s.denom(s.together(df))
   if denominator.free_symbols:
     bounds.append(("domain", s.Ne(denominator, 0)))
-  proof.append(latex(x) + " 이외의 독립 기호를 상수로 두고 " + str(order) + "회 미분했습니다.")
+  proof.append(inline(x) + " 이외의 독립 기호를 상수로 두고 " + str(order) + "회 미분했습니다.")
   return expression(df, guards + bounds, proof, "도함수")
 
 
@@ -102,10 +104,21 @@ def calculate(data):
     and any(x.is_Matrix for x in variables)
   ):
     return calculus(data, reader, ctx, guards)
+  if op in ("minimize", "maximize"):
+    return optimize(data, ctx, f, variables, guards)
   if op == "solve" and any(x.is_Matrix for x in variables):
     raise Unsupported("방정식 풀기에서는 스칼라 미지수를 선택하세요.")
   if op == "solve":
-    return Solver([substitute(f, bindings) for f in equations], variables, guards).run()
+    originals = [substitute(f, bindings) for f in equations]
+    solved = Solver(originals, variables, guards).run()
+    if len(originals) == 1 and len(variables) == 1:
+      choices = values(("", originals[0]))
+      if choices:
+        solved["explore"] = {
+          **row(latex(originals[0]), "좌변 − 우변", guards, choices),
+          "id": "difference",
+        }
+    return solved
   if op not in ("diff", "plot", "substitute"):
     f = substitute(f, bindings).doit()
   if op == "plot":
@@ -133,7 +146,18 @@ def calculate(data):
   if op == "substitute":
     f = substitute(f, bindings).doit()
     proof.append("우변을 대입 전 환경에서 읽고 동시에 대입했습니다.")
-    return expression(f, guards, proof, "대입 결과")
+    answer = expression(f, guards, proof, "대입 결과")
+    if data.get("related"):
+      more = Reader()
+      details = [
+        (item["label"], s.simplify(substitute(more.read(item["expr"]), bindings)))
+        for item in data["related"]
+      ]
+      validations = checked(more.guards, bindings)
+      if isinstance(validations, dict):
+        return validations
+      answer["rows"][0]["details"] = values(*details)
+    return answer
   if guards:
     f = s.refine(f, assumptions(guards))
     for _, test in guards:
@@ -148,9 +172,9 @@ def calculate(data):
     if den.free_symbols:
       proof.append(
         "분자 인수분해 "
-        + latex(s.factor(num))
+        + inline(s.factor(num))
         + " · 원래 분모 "
-        + latex(den)
+        + inline(den)
         + " ≠ 0에서만 약분했습니다."
       )
     f = s.simplify(f)
@@ -170,7 +194,12 @@ def calculate(data):
 
 def dispatch(raw):
   try:
-    answer = calculate(json.loads(raw))
+    request = json.loads(raw)
+    answer = calculate(request)
+    if request.get("approx"):
+      answer["title"] = (
+        "계산 결과" if answer["title"] == "정확한 값" else answer["title"]
+      ) + " · 근사 입력, 정확도 미확인"
     return json.dumps({"state": "done", "result": answer}, allow_nan=False)
   except (Unsupported, NotImplementedError) as err:
     return json.dumps(
