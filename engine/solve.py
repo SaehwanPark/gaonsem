@@ -31,7 +31,8 @@ def check(test, tests):
       if not isinstance(prior, (s.StrictLessThan, s.StrictGreaterThan, s.Unequality)):
         continue
       d = prior.lhs - prior.rhs
-      if s.cancel(diff / d).is_zero is False:
+      ratio = s.cancel(diff / d)
+      if not ratio.free_symbols and ratio.is_zero is False:
         return s.true if isinstance(test, s.Unequality) else s.false
   return test
 

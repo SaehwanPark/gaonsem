@@ -54,7 +54,8 @@ export class Queue{
       if(this.active?.id===job.id)this.finish({state:'error',message:'계산기 오류 · 다시 실행하세요.'})
     }
     try{
-      const worker=this.worker??=this.create()
+      this.worker??=this.create()
+      const worker=this.worker
       worker.onmessage=({data}:{data:unknown})=>{
         const parsed=envelope.safeParse(data)
         if(!parsed.success){fail();return}

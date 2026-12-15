@@ -1,0 +1,84 @@
+import {describe,test,expect,vi} from 'vitest'
+import {parse,tex,Diagnostic} from '../../src/parser'
+import {cell,changed,completed,documentFile,follow,linked,loadDocument,prepare,type Result} from '../../src/model'
+import {Queue,type Job} from '../../src/queue'
+describe('입력과 검증',()=>{
+  test('UTF-16 위치와 분모 오류',()=>{
+    try{parse('\\frac{1}{');expect.fail()}catch(e){
+      expect(e).toBeInstanceOf(Diagnostic)
+      expect(e).toMatchObject({start:9,end:9,message:'분모와 닫는 중괄호가 필요합니다.'})
+    }
+    expect(()=>parse('1/2x')).toThrow('어디까지')
+    expect(()=>parse('1 + x \\unknown{2}')).toThrow()
+    expect(()=>parse('2+3)')).toThrow()
+    expect(()=>parse('x/'.repeat(80)+'x')).toThrow('64')
+  })
+  test('부호와 나눗셈 순서 및 정확한 십진수',()=>{
+    expect(parse('-x^2')).toMatchObject({op:'neg',args:[{op:'^'}]})
+    expect(parse('x/y/z').args[0].op).toBe('/')
+    expect(parse('12345678901234567890.123').value).toBe('12345678901234567890.123')
+    expect(parse('1/(2x)').args[1].op).toBe('*')
+    expect(parse('(1/2)x').args[0].op).toBe('/')
+    expect(tex(parse('ax=b'))).toContain('\\cdot ')
+  })
+  test.each(['\\frac{x^2-4}{x-2}','\\sin(x^2)','-x^{-3}','a_2 b','\\sqrt{2}','\\lambda x','x^T A x','\\ln(1+x)'])('편집 왕복 %s',input=>{
+    const render=tex(parse(input))
+    expect(tex(parse(render))).toBe(render)
+  })
+  test('해석과 연산 설정의 오류를 워커 이전에 구별',()=>{
+    expect(()=>prepare(cell('ax=b',{op:'solve'}))).toThrow('풀 변수')
+    expect(()=>prepare(cell('x',{assume:'x>0,x=0'}))).toThrow('충돌')
+    expect(()=>prepare(cell('x',{assume:'x∈ℤ,0<x<1'}))).toThrow('충돌')
+    expect(()=>prepare(cell('x',{op:'diff',order:0}))).toThrow('차수')
+    expect(()=>prepare(cell('x',{op:'plot',data:'1 0\n2 a'}))).toThrow('2행 2열')
+    expect(()=>prepare(cell('x',{op:'numeric',digits:0}))).toThrow('자릿수')
+  })
+})
+const answer:Result={kind:'expression',title:'단순화',proof:[],rows:[{id:'r',status:'expression',answer:'x+1',label:'',conditions:[{origin:'domain',source:'x!=1',latex:'x\\ne 1'}],values:[{id:'v',label:'',source:'x+1',latex:'x+1'}]}]}
+test('저장, 재계산 전파, 출처 재연결과 잘못된 문서 거부',()=>{
+  const root=cell('(x^2-1)/(x-1)',{op:'simplify'})
+  const doc=completed(documentFile([root]),root.id,answer,'first')
+  const child=follow(doc.cells[0],answer.rows[0],answer.rows[0].values[0],'substitute')
+  doc.cells.push(child)
+  expect(loadDocument(JSON.stringify(doc))).toEqual(doc)
+  const second=completed(doc,child.id,answer,'second')
+  const edit=changed(second,root.id,{source:'x+2'})
+  expect(edit.cells.every(c=>c.snapshot?.stale)).toBe(true)
+  expect(linked(edit,edit.cells[1])).toBe(false)
+  const repeat=completed(edit,root.id,answer,'repeat')
+  expect(linked(repeat,repeat.cells[1])).toBe(true)
+  const other=completed(edit,root.id,{...answer,rows:[]},'other')
+  expect(linked(other,other.cells[1])).toBe(false)
+  expect(()=>loadDocument(JSON.stringify({...doc,format:2}))).toThrow()
+  expect(()=>loadDocument(JSON.stringify(documentFile([root,root])))).toThrow('중복')
+  expect(()=>loadDocument(JSON.stringify(documentFile([child,root])))).toThrow('순환')
+  expect(()=>loadDocument(JSON.stringify({...doc,code:'pass'}))).toThrow()
+})
+test('같은 리비전의 재실행과 지연 응답, 대기 취소 및 시간 초과',()=>{
+  vi.useFakeTimers()
+  const workers:{onmessage?:(event:{data:unknown})=>void;terminate:()=>void;postMessage:()=>void}[]=[]
+  const notify=vi.fn()
+  const queue=new Queue(notify,()=>{
+    const w={terminate:vi.fn(),postMessage:vi.fn()}
+    workers.push(w)
+    return w as unknown as Worker
+  },100)
+  const job:Job={id:'A',cell:'one',rev:1,input:prepare(cell('1')),root:''}
+  queue.push(job)
+  queue.push({...job,id:'pending',cell:'two'})
+  queue.cancel('two')
+  queue.cancel('one')
+  queue.push({...job,id:'B'})
+  const done={...job,payload:{state:'done',result:answer}}
+  workers[0].onmessage?.({data:done})
+  workers[1].onmessage?.({data:{...done,id:'B',rev:2}})
+  expect(notify.mock.lastCall?.[1].state).toBe('running')
+  workers[1].onmessage?.({data:{...done,id:'B'}})
+  expect(notify.mock.lastCall?.[1].state).toBe('done')
+  queue.push({...job,id:'C'})
+  vi.advanceTimersByTime(101)
+  expect(notify.mock.lastCall?.[1].state).toBe('timeout')
+  expect(workers[1].terminate).toHaveBeenCalled()
+  vi.useRealTimers()
+})
+

@@ -32,7 +32,7 @@ const settings=z.strictObject({
 })
 const cellSchema=z.strictObject({
   id,rev:z.number().int().nonnegative(),kind:z.enum(['math','text']),source:str,settings,
-  inherited:z.array(condition),ref:ref.optional(),snapshot:snapshot.optional(),approx:z.boolean(),visual:z.boolean()
+  inherited:z.array(condition),ref:ref.optional(),missing:z.boolean().optional(),snapshot:snapshot.optional(),approx:z.boolean(),visual:z.boolean()
 })
 const docSchema=z.strictObject({format:z.literal(1),name:str,cells:z.array(cellSchema).max(200)})
 export type Doc=z.infer<typeof docSchema>
@@ -57,20 +57,29 @@ export function loadDocument(raw:string){
   if(!parsed.success)throw Error('문서 형식 또는 버전을 확인하세요.')
   const doc=parsed.data
   const ids=new Set<string>()
+  const resultIds=new Set<string>()
   for(const c of doc.cells){
     if(ids.has(c.id))throw Error('셀 ID가 중복됩니다.')
     if(c.ref&&(!ids.has(c.ref.cell)||!doc.cells.some(s=>s.id===c.ref?.cell&&s.kind==='math')))throw Error('순환 또는 잘못된 셀 연결입니다.')
     ids.add(c.id)
+    if(c.snapshot){
+      if(resultIds.has(c.snapshot.id))throw Error('결과 ID가 중복됩니다.')
+      resultIds.add(c.snapshot.id)
+    }
+    const branches=new Set<string>()
     for(const r of c.snapshot?.result.rows??[]){
+      if(branches.has(r.id)||new Set(r.values.map(v=>v.id)).size!==r.values.length)throw Error('분기 또는 값 ID가 중복됩니다.')
+      branches.add(r.id)
       for(const v of r.values)parse(v.source)
       for(const cond of r.conditions)parse(cond.source)
     }
     for(const cond of c.inherited)parse(cond.source)
-    if(c.ref&&!linked(doc,c)&&!c.snapshot?.stale)throw Error('출처의 선택값과 조건을 확인하세요.')
+    if(c.ref&&!linked(doc,c)&&!c.missing&&!doc.cells.find(p=>p.id===c.ref?.cell)?.snapshot?.stale)throw Error('출처의 선택값과 조건을 확인하세요.')
   }
   return doc
 }
 export function linked(doc:Doc,c:Cell){
+  if(c.missing)return false
   const ref=c.ref
   if(!ref)return true
   const parent=doc.cells.find(x=>x.id===ref.cell)?.snapshot
@@ -96,8 +105,8 @@ export function completed(doc:Doc,id:string,result:Result,resultId:string){
     if(c.id===id)return {...c,rev:c.rev-1,snapshot:{id:resultId,version:engine,result,stale:false}}
     if(c.ref?.cell!==id)return c
     const candidates=result.rows.flatMap(row=>sameConditions(row.conditions,c.inherited)?row.values.filter(v=>v.source===c.source).map(v=>({branch:row.id,value:v.id})):[])
-    if(candidates.length!==1)return c
-    return {...c,ref:{...c.ref,...candidates[0],result:resultId}}
+    if(candidates.length!==1)return {...c,missing:true}
+    return {...c,missing:false,ref:{...c.ref,...candidates[0],result:resultId}}
   })}
 }
 export function follow(parent:Cell,row:Row,value:Value,op:Op,approx=false){
@@ -179,6 +188,7 @@ export function prepare(c:Cell){
   const s=c.settings
   const all=symbols(c,es)
   const vars=s.vars.length?s.vars:all.length===1?all:[]
+  if(new Set(vars).size!==vars.length)throw new Diagnostic("변수를 중복 선택할 수 없습니다.",0,1,"vars")
   const required=['diff','solve','plot'].includes(s.op)
   const bad=(msg:string,field='vars'):never=>{throw new Diagnostic(msg,0,1,field)}
   if(s.op==='solve'){

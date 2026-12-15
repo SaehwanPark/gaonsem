@@ -90,7 +90,7 @@ def graph(expr, x, guards, settings):
     parts = []
     for l, r, open_l, open_r in intervals:
       n = max(8, round(360 * (r - l) / (last - first)))
-      ts = [l + (r - l) * i / n for i in range(int(open_l), n + 1 - int(open_r))]
+      ts = [l + (r - l) * i / n for i in range(int(bool(open_l)), n + 1 - int(bool(open_r)))]
       parts.append([(t, safe(f, t)) for t in ts])
     return parts
 

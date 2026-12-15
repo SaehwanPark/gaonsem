@@ -189,7 +189,7 @@ export function display(name:string){
 }
 export function tex(e:Expr,parent=0):string{
   const {op,args:[a,b],value}=e
-  const p=({'+':1,'-':1,'*':2,'/':2,neg:3,'^':4,transpose:4} as Record<string,number>)[op]??5
+  const p=isCondition(e)?0:({'+':1,'-':1,'*':2,'/':2,neg:3,'^':4,transpose:4} as Record<string,number>)[op]??5
   let out=''
   switch(op){
     case 'num':return value
