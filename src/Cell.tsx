@@ -142,7 +142,7 @@ export function NotebookCell({
     add(follow(c, r, v, op, approx));
   }
   const math = c.kind === "math";
-  const visual = c.visual && !/[\n;]/.test(c.source);
+  const visual = c.visual && !/\n/.test(c.source);
   return (
     <article
       id={c.id}
@@ -196,7 +196,7 @@ export function NotebookCell({
                 type="button"
                 aria-pressed={visual}
                 disabled={
-                  /[\n;]/.test(c.source) || (!!c.source && !latex && !visual)
+                  /\n/.test(c.source) || (!!c.source && !latex && !visual)
                 }
                 onClick={() => edit({ visual: true })}
               >

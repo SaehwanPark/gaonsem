@@ -272,3 +272,12 @@ test("이차식의 양의 근과 매개변수 조건을 같이 전달한다", as
   await run(child);
   await expect(child.locator("h3")).toContainText("선택한 답");
 });
+test('시각 모드에서 분수를 직접 입력해 실행한다',async({page})=>{
+ await page.getByRole('button',{name:'수식',exact:true}).click()
+ await page.locator('math-field').click()
+ await page.keyboard.type('1/3')
+ await run(page.locator('article'))
+ await expect(page.locator('.conclusion .math')).toHaveAttribute('data-tex','\\frac{1}{3}')
+ await page.getByRole('button',{name:'LaTeX',exact:true}).click()
+ await expect(page.locator('.source')).toHaveValue(/frac/)
+})

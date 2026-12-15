@@ -187,3 +187,12 @@ test("행렬의 안쪽 차원과 슬라이더에 무관한 기호 차원", () =>
     ).declarations,
   ).toHaveLength(3);
 });
+test('시각 편집기의 단일 토큰과 행렬 환경도 전체 입력을 소비한다',()=>{
+ expect(tex(parse('\\frac13+x^2'))).toBe(tex(parse('1/3+x^2')))
+ expect(tex(parse('\\sqrt2'))).toBe(tex(parse('\\sqrt{2}')))
+ expect(tex(parse('\\frac{x}2'))).toBe(tex(parse('x/2')))
+ expect(tex(parse('\\operatorname{sin}(x)'))).toBe(tex(parse('sin(x)')))
+ const matrix=tex(parse('[1,2;0,3]'))
+ expect(tex(parse(matrix))).toBe(matrix)
+ expect(()=>parse('\\begin{pmatrix}1&2\\end{matrix}')).toThrow()
+})
