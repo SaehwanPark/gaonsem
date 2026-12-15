@@ -112,6 +112,7 @@ export function parse(source: string, field = "source"): Expr {
 function read(source: string) {
   const tokens = tokenize(source);
   let i = 0;
+  const delimiters:string[]=[]
   const peek = () => tokens[i].text;
   const take = () => tokens[i++];
   const eat = (t: string) => peek() === t && !!take();
@@ -162,7 +163,9 @@ function read(source: string) {
       return node(t === "log" ? "ln" : t, [arg], start, arg.end);
     }
     if (t === "|" || t === "‖") {
+      delimiters.push(t)
       const arg = group(t, t);
+      delimiters.pop()
       if (t === "‖" && eat("_")) {
         const brace = eat("{");
         if (!eat("F") && !eat("2")) fail("2 또는 F 노름을 선택하세요.");
@@ -235,7 +238,7 @@ function read(source: string) {
       } else if (
         symbol(t) ||
         funcs.includes(t) ||
-        ["(", "frac", "["].includes(t)
+        ["(", "frac", "["].includes(t)||(["‖","|"].includes(t)&&!delimiters.includes(t))
       ) {
         if (openDivision)
           fail("어디까지 분모인가요? (1/2)x 또는 1/(2x)처럼 괄호를 넣으세요.");

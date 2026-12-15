@@ -1,3 +1,4 @@
+import {shapes,declaration} from "./shapes"
 import { z } from "zod";
 import {
   parse,
@@ -15,7 +16,7 @@ export const commands = {
   expand: "전개",
   factor: "인수분해",
   substitute: "대입",
-  diff: "미분",
+  diff: "미분",gradient:"그래디언트",jacobian:"야코비안",hessian:"헤시안",
   solve: "방정식 풀기",
   numeric: "근삿값",
   plot: "그래프",
@@ -91,6 +92,7 @@ const settings = z.strictObject({
   digits: z.number().int(),
   order: z.number().int(),
   constraints: str,
+  table:z.record(str,declaration).default({}),
   xmin: str,
   xmax: str,
   ymin: str,
@@ -148,7 +150,7 @@ export function cell(
       bindings: "",
       digits: 10,
       order: 1,
-      constraints: "",
+      constraints: "",table:{},
       xmin: "-3",
       xmax: "4",
       ymin: "",
@@ -288,6 +290,7 @@ export function follow(
     original:
       op === "plot" && parent.settings.op === "simplify" ? parent.source : "",
   });
+  c.settings.table=Object.fromEntries(Object.entries(parent.settings.table).filter(([k])=>names([parse(c.source)]).includes(k)).map(([k,d])=>[k,{...d,value:""}]))
   c.inherited = row.conditions;
   c.approx = parent.approx || approx;
   if (!approx && parent.snapshot)
@@ -464,7 +467,7 @@ export function prepare(c: Cell) {
   const vars = s.vars.length ? s.vars : all.length === 1 ? all : [];
   if (new Set(vars).size !== vars.length)
     throw new Diagnostic("변수를 중복 선택할 수 없습니다.", 0, 1, "vars");
-  const required = ["diff", "solve", "plot"].includes(s.op);
+  const required = ["diff", "solve", "plot","gradient","jacobian","hessian"].includes(s.op);
   const bad = (msg: string, field = "vars"): never => {
     throw new Diagnostic(msg, 0, 1, field);
   };
@@ -517,6 +520,7 @@ export function prepare(c: Cell) {
     bad("미분 차수는 1부터 50까지입니다.", "order");
   return {
     es,
+    declarations:shapes(es,Object.fromEntries(Object.entries(s.table).filter(([k])=>all.includes(k)))),
     op: s.op,
     vars,
     assume,
