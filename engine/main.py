@@ -2,6 +2,7 @@ import json
 
 import sympy as s
 
+from .calculus import Context, calculus
 from .core import (
   Reader,
   Unsupported,
@@ -56,13 +57,15 @@ def differentiate(f, x, order, guards, proof):
 
 
 def calculate(data):
-  reader = Reader()
+  ctx = Context(data.get("declarations", []))
+  reader = Reader(ctx.table)
+  reader.guards.extend(ctx.guards)
   op = data["op"]
   for guard in data["inherited"]:
     reader.guard(reader.read(guard["expr"]), guard["origin"])
   for test in data["assume"]:
     reader.guard(reader.read(test), "assumption")
-  variables = [symbol(k) for k in data["vars"]]
+  variables = [ctx.table.get(k, symbol(k)) for k in data["vars"]]
   if op == "solve":
     equations = [reader.read(e["args"][0]) - reader.read(e["args"][1]) for e in data["es"]]
   else:
@@ -81,6 +84,14 @@ def calculate(data):
   if isinstance(extra, dict):
     return extra
   guards.extend(extra[0])
+  if (
+    op in ("gradient", "jacobian", "hessian")
+    or op == "diff"
+    and any(x.is_Matrix for x in variables)
+  ):
+    return calculus(data, reader, ctx, guards)
+  if op == "solve" and any(x.is_Matrix for x in variables):
+    raise Unsupported("방정식 풀기에서는 스칼라 미지수를 선택하세요.")
   if op == "solve":
     return Solver(equations, variables, guards).run()
   if op == "plot":
@@ -109,6 +120,12 @@ def calculate(data):
     f = substitute(f, bindings)
     proof.append("우변을 대입 전 환경에서 읽고 동시에 대입했습니다.")
     return expression(f, guards, proof, "대입 결과")
+  if ctx.given:
+    checks = checked(guards, ctx.given)
+    if isinstance(checks, dict):
+      return checks
+    guards = checks[0]
+    f = ctx.at(f)
   if guards:
     f = s.refine(f, assumptions(guards))
     for _, test in guards:
