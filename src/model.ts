@@ -403,54 +403,60 @@ function constraints(s: Settings) {
   return optimizing(s.op) ? splitList(s.constraints, "constraints") : [];
 }
 export function graphNumber(s: string) {
-  if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+|\/\d+)?$/i.test(s.trim()))
+  if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d{1,3}|\/\d+)?$/i.test(s.trim()))
     return NaN;
   const [a, b = "1"] = s.split("/");
-  return Number(a) / Number(b);
+  const numeric = Number(a) / Number(b);
+  if (
+    !Number.isFinite(Number(b)) ||
+    (numeric === 0 && /[1-9]/.test(a.split(/e/i)[0]))
+  )
+    return NaN;
+  return numeric;
+}
+export function observationRows(data: string) {
+  if (!data.trim()) return [];
+  return data
+    .replace(/\r\n?/g, "\n")
+    .replace(/\n+$/, "")
+    .split("\n")
+    .map((line) =>
+      /[,\t]/.test(line)
+        ? line.split(/[,\t]/).map((part) => part.trim())
+        : line.trim().split(/\s+/),
+    );
 }
 function plotSettings(s: Settings, params: string[]) {
-  const x = [s.xmin, s.xmax].map(graphNumber);
+  const x = [s.xmin.trim(), s.xmax.trim()];
   const y = s.ymin || s.ymax ? [s.ymin, s.ymax].map(graphNumber) : [];
   const valid = (p: number[]) =>
     p.every(Number.isFinite) && p[0] < p[1] && Number.isFinite(p[1] - p[0]);
-  if (!valid(x) || (y.length && !valid(y)))
+  if (!valid(x.map(graphNumber)) || (y.length && !valid(y)))
     throw new Diagnostic(
       "축 범위에 유한한 최솟값과 더 큰 최댓값을 넣으세요.",
       0,
       1,
       "range",
     );
-  const points = s.data.trim()
-    ? s.data
-        .trim()
-        .split("\n")
-        .map((line, i) => {
-          const nums = line
-            .trim()
-            .split(/[,\t]|\s+/)
-            .map(graphNumber);
-          for (let j = 0; j < 2; j++)
-            if (!Number.isFinite(nums[j]))
-              throw new Diagnostic(
-                i + 1 + "행 " + (j + 1) + "열을 숫자로 고치세요.",
-                0,
-                1,
-                "data",
-              );
-          if (nums.length !== 2)
-            throw new Diagnostic(
-              i + 1 + "행은 두 열만 입력하세요.",
-              0,
-              1,
-              "data",
-            );
-          return nums;
-        })
-    : [];
+  // Keep the spelling of coordinates and parameters for exact domain checks in the worker.
+  const points = observationRows(s.data).map((fields, i) => {
+    const nums = fields.map(graphNumber);
+    for (let j = 0; j < 2; j++)
+      if (!Number.isFinite(nums[j]))
+        throw new Diagnostic(
+          i + 1 + "행 " + (j + 1) + "열을 숫자로 고치세요.",
+          0,
+          1,
+          "data",
+        );
+    if (nums.length !== 2)
+      throw new Diagnostic(i + 1 + "행은 두 열만 입력하세요.", 0, 1, "data");
+    return fields;
+  });
   const values = Object.fromEntries(
     params.map((k) => {
-      const v = graphNumber(s.sliders[k]?.current ?? "");
-      if (!Number.isFinite(v))
+      const v = s.sliders[k]?.current.trim() ?? "";
+      if (!Number.isFinite(graphNumber(v)))
         throw new Diagnostic(display(k) + " 값을 입력하세요.", 0, 1, "slider");
       return [k, v];
     }),

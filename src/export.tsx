@@ -1,9 +1,15 @@
 import { useRef, useState } from "react";
 import { Check, Copy, Download } from "lucide-react";
-import { commands, type Cell, type Doc, type Row } from "./model";
+import {
+  commands,
+  expressions,
+  observationRows,
+  type Cell,
+  type Doc,
+  type Row,
+} from "./model";
 import { MathText, Modal } from "./shared";
-import { display, tex } from "./parser";
-import { expressions } from "./model";
+import { display, names, tex } from "./parser";
 
 export function download(
   name: string,
@@ -75,9 +81,14 @@ export function markdown(
   if (c.snapshot) out.push("**" + c.snapshot.result.title + "**");
   const g = c.snapshot?.result.graph;
   if (g) {
-    const axis = c.settings.vars[0] ?? "x";
+    const axis =
+      c.settings.vars[0] ?? (f ? names(expressions(c))[0] : undefined) ?? "x";
     out.push(
-      "가로축 $" + display(axis).trim() + "\\in [" + g.x.join(", ") + "]$",
+      "가로축 $" +
+        display(axis).trim() +
+        "\\in [" +
+        [c.settings.xmin, c.settings.xmax].join(", ") +
+        "]$",
     );
     if (c.settings.op === "plot") {
       const parameters = Object.entries(c.settings.sliders)
@@ -92,9 +103,9 @@ export function markdown(
     if (g.breaks.length) out.push("연결 끊김 " + g.breaks.join(", "));
     if (g.uncertain) out.push("일부 구간 연결 미확인");
     if (g.points.length) {
-      const records = c.settings.data.trim().split("\n");
+      const records = observationRows(c.settings.data);
       const body = g.points.map(([t, y, f], i) => {
-        const [rawX, rawY] = records[i]?.trim().split(/[,\t]|\s+/) ?? [];
+        const [rawX, rawY] = records[i] ?? [];
         return (
           "| " +
           (rawX ?? t) +

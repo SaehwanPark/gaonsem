@@ -183,6 +183,7 @@ export function ResultView({
           )}
           <Plot
             g={preview ?? result.graph}
+            data={stale ? "" : c.settings.data}
             change={change}
             disabled={stale || !!preview}
           />

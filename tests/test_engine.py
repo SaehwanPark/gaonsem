@@ -65,6 +65,20 @@ def test_graph_and_exclusions():
   assert hole["points"] == [[1, 1, None]]
 
 
+def test_fractional_exclusion_and_parameter():
+  options = {
+    "x": ["0", "1"],
+    "y": [],
+    "points": [["1/3", "1.00"], ["1/2", "0.2"]],
+    "values": {"a": "1/3"},
+    "original": None,
+  }
+  answer = graph(a * x, x, [("domain", s.Ne(x, a))], options)
+  assert answer["rows"][0]["answer"] == r"\frac{x}{3}"
+  assert answer["graph"]["holes"] == [[1 / 3, 1 / 9]]
+  assert answer["graph"]["points"] == [[1 / 3, 1, None], [0.5, 0.2, 1 / 6]]
+
+
 def test_abs_derivative():
   result = differentiate(s.Abs(x), x, 1, [], [])
   assert [r["answer"] for r in result["rows"]] == ["-1", "1", ""]

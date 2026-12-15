@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Minus, Plus, Table2 } from "lucide-react";
 import {
   defaultSlider,
   graphNumber,
+  observationRows,
   type Graph,
   type Settings,
   type Slider,
@@ -159,13 +160,16 @@ export function Plot({
   g,
   change,
   disabled,
+  data,
 }: {
   g: Graph;
   change: Change;
   disabled: boolean;
+  data: string;
 }) {
   const [show, setShow] = useState(true);
   const [overlay, setOverlay] = useState(true);
+  const records = observationRows(data);
   const clip = useId();
   const [a, b] = g.x,
     [c, d] = g.y;
@@ -366,7 +370,7 @@ export function Plot({
           <span className="notice" key={t}>
             {hole
               ? "○ 제외점 (" + fmt(t) + ", " + fmt(hole[1]) + ")"
-              : "연결 끊김 · x = " + fmt(t)}
+              : "연결 끊김 · 가로 좌표 " + fmt(t)}
           </span>
         );
       })}
@@ -377,16 +381,16 @@ export function Plot({
           <table>
             <thead>
               <tr>
-                <th>x</th>
+                <th>가로 좌표</th>
                 <th>관측값</th>
-                <th>예측</th>
+                <th>예측 (근사)</th>
               </tr>
             </thead>
             <tbody>
               {g.points.map(([t, y, f], i) => (
                 <tr key={i}>
-                  <td>{t}</td>
-                  <td>{y}</td>
+                  <td>{records[i]?.[0] ?? t}</td>
+                  <td>{records[i]?.[1] ?? y}</td>
                   <td>{f === null ? "정의되지 않음" : fmt(f)}</td>
                 </tr>
               ))}

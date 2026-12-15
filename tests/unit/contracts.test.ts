@@ -54,6 +54,23 @@ describe("입력과 검증", () => {
     const render = tex(parse(input));
     expect(tex(parse(render))).toBe(render);
   });
+  test("자료의 분수 좌표와 매개변수는 반올림하지 않고 전달", () => {
+    const c = cell("a x", {
+      op: "plot",
+      vars: ["x"],
+      data: "1/3, 1.00\n1/2\t0.2",
+      sliders: { a: { min: "0", max: "1", step: "1/3", current: "1/3" } },
+    });
+    expect(prepare(c).plot).toMatchObject({
+      points: [
+        ["1/3", "1.00"],
+        ["1/2", "0.2"],
+      ],
+      values: { a: "1/3" },
+    });
+    c.settings.data = "\t2";
+    expect(() => prepare(c)).toThrow("1행 1열");
+  });
   test("해석과 연산 설정의 오류를 워커 이전에 구별", () => {
     expect(() => prepare(cell("ax=b", { op: "solve" }))).toThrow("풀 변수");
     expect(() => prepare(cell("x", { assume: "x>0,x=0" }))).toThrow("충돌");
