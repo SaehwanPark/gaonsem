@@ -50,6 +50,8 @@ function infer(e: Expr, table: Table): Size {
       return [a[1], a[0]];
     case "norm":
       if (!a) fail("노름 안의 벡터 또는 행렬 크기를 지정하세요.", e);
+      if (e.value === "2" && a[0] !== "1" && a[1] !== "1")
+        fail("행렬에는 프로베니우스 노름 F를 지정하세요.", e);
       return null;
     case "+":
     case "-":

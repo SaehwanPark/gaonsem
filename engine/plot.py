@@ -83,7 +83,8 @@ def graph(expr, x, guards, settings):
   fn = evaluator(expr, x)
   points = []
   for t, y in settings["points"]:
-    inside = domain.contains(s.Rational(str(t))) is s.true
+    coordinate = s.Rational(str(t))
+    inside = all(substitute(test, {**mapping, x: coordinate}) is s.true for _, test in guards)
     points.append([t, y, safe(fn, t) if inside and not uncertain else None])
 
   def sample(f):

@@ -31,6 +31,9 @@ export class Queue {
       new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
     private timeout = 45000,
   ) {}
+  get idle() {
+    return !!this.worker && !this.active && !this.waiting.length;
+  }
   push(job: Job) {
     this.cancel(job.cell);
     this.waiting.push(job);

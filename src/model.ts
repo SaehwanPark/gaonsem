@@ -1,3 +1,4 @@
+import { conflict } from "./assumptions";
 import { shapes, declaration } from "./shapes";
 import { z } from "zod";
 import {
@@ -397,69 +398,6 @@ export function optimizing(op: Op) {
 }
 function constraints(s: Settings) {
   return optimizing(s.op) ? splitList(s.constraints, "constraints") : [];
-}
-function conflict(conditions: Expr[]) {
-  const ranges = new Map<
-    string,
-    {
-      min: number;
-      max: number;
-      left: boolean;
-      right: boolean;
-      excluded: number[];
-      integer: boolean;
-    }
-  >();
-  for (const e of conditions) {
-    let [a, b] = e.args;
-    let op = e.op;
-    if (a.op !== "sym" && b?.op === "sym") {
-      [a, b] = [b, a];
-      op = { "<": ">", ">": "<", "<=": ">=", ">=": "<=" }[op] ?? op;
-    }
-    if (a.op !== "sym") continue;
-    const r = ranges.get(a.value) ?? {
-      min: -Infinity,
-      max: Infinity,
-      left: false,
-      right: false,
-      excluded: [],
-      integer: false,
-    };
-    ranges.set(a.value, r);
-    if (op === "integer") {
-      r.integer = true;
-      continue;
-    }
-    const n =
-      b.op === "num"
-        ? Number(b.value)
-        : b.op === "neg" && b.args[0].op === "num"
-          ? -Number(b.args[0].value)
-          : NaN;
-    if (!Number.isSafeInteger(n)) continue;
-    if (op === "!=") r.excluded.push(n);
-    if (
-      [">", ">=", "="].includes(op) &&
-      (n > r.min || (n === r.min && op === ">"))
-    ) {
-      r.min = n;
-      r.left = op === ">";
-    }
-    if (
-      ["<", "<=", "="].includes(op) &&
-      (n < r.max || (n === r.max && op === "<"))
-    ) {
-      r.max = n;
-      r.right = op === "<";
-    }
-  }
-  return [...ranges.values()].some(
-    (r) =>
-      r.min > r.max ||
-      (r.min === r.max && (r.left || r.right || r.excluded.includes(r.min))) ||
-      (r.integer && r.min + Number(r.left) > r.max - Number(r.right)),
-  );
 }
 export function graphNumber(s: string) {
   if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+|\/\d+)?$/i.test(s.trim()))

@@ -4,6 +4,7 @@ import { Plot } from "./Graph";
 import {
   engine,
   type Cell,
+  type Graph,
   type Op,
   type Settings,
   type Value,
@@ -16,6 +17,7 @@ import { Command, MathText } from "./shared";
 type Actions = {
   c: Cell;
   saved: boolean;
+  preview?: Graph;
   copy: (s: Selection) => void;
   change: (s: Partial<Settings>, run?: boolean) => void;
   follow: (r: Row, v: Value, op: Op, approx?: boolean) => void;
@@ -62,7 +64,14 @@ function Next({
     </div>
   );
 }
-export function ResultView({ c, saved, copy, change, follow }: Actions) {
+export function ResultView({
+  c,
+  saved,
+  copy,
+  change,
+  follow,
+  preview,
+}: Actions) {
   const snap = c.snapshot;
   if (!snap) return null;
   const { result, stale } = snap;
@@ -168,7 +177,16 @@ export function ResultView({ c, saved, copy, change, follow }: Actions) {
         </div>
       ))}
       {result.graph && (
-        <Plot g={result.graph} change={change} disabled={stale} />
+        <>
+          {preview && (
+            <small>슬라이더 미리보기 · 놓으면 값을 확정합니다.</small>
+          )}
+          <Plot
+            g={preview ?? result.graph}
+            change={change}
+            disabled={stale || !!preview}
+          />
+        </>
       )}
       {!!result.proof.length && (
         <details>

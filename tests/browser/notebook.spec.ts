@@ -172,7 +172,11 @@ test("자료와 슬라이더 선택값, 정적 미리보기, 손상된 파일 �
   const c = page.locator("article");
   await run(c);
   const slider = c.getByLabel("a 슬라이더");
-  await slider.press("ArrowRight");
+  await slider.focus();
+  await page.keyboard.down("ArrowRight");
+  await expect(c.getByText(/슬라이더 미리보기/)).toBeVisible();
+  await expect(c.getByLabel("a current")).toHaveValue("1");
+  await page.keyboard.up("ArrowRight");
   await expect(c.getByLabel("a current")).toHaveValue("1.5");
   await slider.press("ArrowRight");
   await expect(c.getByLabel("a current")).toHaveValue("2");
@@ -274,8 +278,20 @@ test("이차식의 양의 근과 매개변수 조건을 같이 전달한다", as
 });
 test("시각 모드에서 분수를 직접 입력해 실행한다", async ({ page }) => {
   await page.getByRole("button", { name: "수식", exact: true }).click();
-  await page.locator("math-field").click();
-  await page.keyboard.type("1/3");
+  const editor = page.locator("math-field");
+  await editor.click();
+  await expect(editor).toBeFocused();
+  await page.keyboard.type("1");
+  await expect(page.locator(".interpret .math").first()).toHaveAttribute(
+    "data-tex",
+    "1",
+  );
+  await page.keyboard.press("Slash");
+  await page.keyboard.type("3");
+  await expect(page.locator(".interpret .math").first()).toHaveAttribute(
+    "data-tex",
+    "\\frac{1}{3}",
+  );
   await run(page.locator("article"));
   await expect(page.locator(".conclusion .math")).toHaveAttribute(
     "data-tex",

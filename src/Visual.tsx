@@ -23,8 +23,8 @@ export default function Visual({
     mf.readOnly = locked;
     mf.value = initial.current;
     mf.addEventListener("input", () => callback.current(mf.value));
+    mf.addEventListener("mount", () => mf.focus(), { once: true });
     container.current?.append(mf);
-    mf.focus();
     return () => mf.remove();
   }, [locked]);
   return <div className="visual" ref={container} />;

@@ -196,3 +196,16 @@ test("시각 편집기의 단일 토큰과 행렬 환경도 전체 입력을 소
   expect(tex(parse(matrix))).toBe(matrix);
   expect(() => parse("\\begin{pmatrix}1&2\\end{matrix}")).toThrow();
 });
+test("가정의 모순을 십진 반올림 없이 검사한다", () => {
+  for (const assume of [
+    "x>1/3,x<=1/3",
+    "x=0.1,x!=1/10",
+    "x>9007199254740993,x<9007199254740992",
+    "x∈ℤ,x>-1.4,x<-0.8,x!=-1",
+  ]) {
+    expect(() => prepare(cell("x", { assume }))).toThrow("가정이 충돌");
+  }
+  expect(() =>
+    prepare(cell("x", { assume: "x>9007199254740992,x<9007199254740993" })),
+  ).not.toThrow();
+});

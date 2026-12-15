@@ -1,15 +1,27 @@
-import {chromium} from "playwright"
-import {execFileSync} from "node:child_process"
+import { chromium } from "playwright";
+import { execFileSync } from "node:child_process";
 const browser = await chromium.launch();
-let peakKiB=0
-const cdp=await browser.newBrowserCDPSession()
-const sampler=setInterval(async()=>{
-  try{
-    const {processInfo}=await cdp.send("SystemInfo.getProcessInfo")
-    const rss=execFileSync("ps",["-o","rss=","-p",processInfo.map(p=>p.id).join(",")],{encoding:"utf8"})
-    peakKiB=Math.max(peakKiB,rss.trim().split(/\s+/).reduce((sum,v)=>sum+Number(v),0))
-  }catch{/* A process may exit between enumeration and the sample. */}
-},150)
+let peakKiB = 0;
+const cdp = await browser.newBrowserCDPSession();
+const sampler = setInterval(async () => {
+  try {
+    const { processInfo } = await cdp.send("SystemInfo.getProcessInfo");
+    const rss = execFileSync(
+      "ps",
+      ["-o", "rss=", "-p", processInfo.map((p) => p.id).join(",")],
+      { encoding: "utf8" },
+    );
+    peakKiB = Math.max(
+      peakKiB,
+      rss
+        .trim()
+        .split(/\s+/)
+        .reduce((sum, v) => sum + Number(v), 0),
+    );
+  } catch {
+    /* A process may exit between enumeration and the sample. */
+  }
+}, 150);
 try {
   const page = await browser.newPage();
   let bytes = 0;
@@ -34,7 +46,7 @@ try {
   const url = process.argv[2] ?? "http://127.0.0.1:4173/";
   console.log("Chromium", browser.version());
   for (const cache of ["cold", "warm"]) {
-    peakKiB=0
+    peakKiB = 0;
     bytes = 0;
     await page.goto(url);
     await page.locator(".source").waitFor();
@@ -49,9 +61,9 @@ try {
     await page.locator(".execute .primary").click();
     await page.getByText("취소", { exact: true }).click();
     const recovery = await time(compute);
-    console.log({ cache, bytes: size, first, repeat, recovery,peakKiB });
+    console.log({ cache, bytes: size, first, repeat, recovery, peakKiB });
   }
 } finally {
-  clearInterval(sampler)
+  clearInterval(sampler);
   await browser.close();
 }

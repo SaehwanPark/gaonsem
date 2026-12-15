@@ -271,6 +271,7 @@ function App() {
               <NotebookCell
                 key={c.id}
                 c={c}
+                preview={(cell, apply) => book.preview(cell, apply)}
                 number={ordinal(i)}
                 status={runs.get(c.id)}
                 saved={!!c.snapshot && saved.has(c.snapshot.id)}

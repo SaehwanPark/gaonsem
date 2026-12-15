@@ -15,9 +15,11 @@ function Parameter({
   name,
   slider,
   update,
+  sample,
 }: {
   name: string;
   slider: Slider;
+  sample: (value?: string) => void;
   update: (next: Slider, run?: boolean) => void;
 }) {
   const [draft, setDraft] = useState<string>();
@@ -35,6 +37,7 @@ function Parameter({
     value <= max;
   const commit = () => {
     if (draft !== undefined) {
+      sample();
       update({ ...slider, current: draft }, true);
       setDraft(undefined);
     }
@@ -61,7 +64,14 @@ function Parameter({
             max={max}
             step={step}
             value={draft ?? value}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              sample(e.target.value);
+            }}
+            onPointerCancel={() => {
+              sample();
+              setDraft(undefined);
+            }}
             onPointerUp={commit}
             onKeyUp={commit}
             onBlur={commit}
@@ -76,9 +86,11 @@ export function PlotControls({
   s,
   params,
   change,
+  sample,
 }: {
   s: Settings;
   params: string[];
+  sample: (patch?: Partial<Settings>) => void;
   change: Change;
 }) {
   return (
@@ -100,6 +112,18 @@ export function PlotControls({
           key={k}
           name={k}
           slider={s.sliders[k] ?? defaultSlider}
+          sample={(current) =>
+            sample(
+              current === undefined
+                ? undefined
+                : {
+                    sliders: {
+                      ...s.sliders,
+                      [k]: { ...(s.sliders[k] ?? defaultSlider), current },
+                    },
+                  },
+            )
+          }
           update={(v, run) =>
             change({ sliders: { ...s.sliders, [k]: v } }, run)
           }
@@ -273,43 +297,67 @@ export function Plot({
             g.original.map((p, i) => (
               <path key={i} d={p} className="curve raw" />
             ))}
-          {g.points.map(([t, y], i) => (
-            <rect
-              key={i}
-              transform={
-                "translate(" + projectX(t) + " " + projectY(y) + ") rotate(45)"
-              }
-              x="-5"
-              y="-5"
-              width="10"
-              height="10"
-              fill="#e77c30"
-            />
-          ))}
-          {g.optima?.map(([t, y], i) => (
-            <circle
-              key={i}
-              cx={projectX(t)}
-              cy={projectY(y)}
-              r={6}
-              fill="#2154dc"
-            >
-              <title>
-                최적점 ({fmt(t)}, {fmt(y)})
-              </title>
-            </circle>
-          ))}
-          {g.holes.map(([t, y]) => (
-            <circle
-              key={t}
-              cx={projectX(t)}
-              cy={projectY(y)}
-              r="6"
-              stroke="#2455d0"
-              strokeWidth="3"
-              fill="white"
-            />
-          ))}
+        </g>
+        <g>
+          {g.points.map(
+            ([t, y], i) =>
+              t >= a &&
+              t <= b &&
+              y >= c &&
+              y <= d && (
+                <rect
+                  key={i}
+                  transform={
+                    "translate(" +
+                    projectX(t) +
+                    " " +
+                    projectY(y) +
+                    ") rotate(45)"
+                  }
+                  x="-5"
+                  y="-5"
+                  width="10"
+                  height="10"
+                  fill="#e77c30"
+                />
+              ),
+          )}
+          {g.optima?.map(
+            ([t, y], i) =>
+              t >= a &&
+              t <= b &&
+              y >= c &&
+              y <= d && (
+                <circle
+                  key={i}
+                  cx={projectX(t)}
+                  cy={projectY(y)}
+                  r={6}
+                  fill="#2154dc"
+                >
+                  <title>
+                    최적점 ({fmt(t)}, {fmt(y)})
+                  </title>
+                </circle>
+              ),
+          )}
+          {g.holes.map(
+            ([t, y]) =>
+              t >= a &&
+              t <= b &&
+              y >= c &&
+              y <= d && (
+                <circle
+                  key={t}
+                  cx={projectX(t)}
+                  cy={projectY(y)}
+                  r="6"
+                  stroke="#2455d0"
+                  strokeWidth="3"
+                  fill="white"
+                />
+              ),
+          )}
         </g>
       </svg>
       {g.breaks.map((t) => {

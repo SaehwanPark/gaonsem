@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import {
   type Cell,
+  type Graph,
   type Settings,
   type Row,
   type Value,
@@ -35,6 +36,7 @@ type Props = {
   number: string;
   status?: Run;
   saved: boolean;
+  preview: (cell: Cell, apply: (g: Graph) => void) => void;
   blocked: boolean;
   parent?: string;
   upstream?: Cell;
@@ -86,6 +88,7 @@ export function NotebookCell({
   number,
   status,
   saved,
+  preview,
   blocked,
   parent,
   upstream,
@@ -97,6 +100,18 @@ export function NotebookCell({
   copy,
 }: Props) {
   const s = c.settings;
+  const [draft, setDraft] = useState<{ rev: number; graph: Graph }>();
+  const generation = useRef(0);
+  function sample(patch?: Partial<Settings>) {
+    const token = ++generation.current;
+    if (!patch) {
+      setDraft(undefined);
+      return;
+    }
+    preview({ ...c, settings: { ...s, ...patch } }, (graph) => {
+      if (generation.current === token) setDraft({ rev: c.rev, graph });
+    });
+  }
   const [assume, setAssume] = useState(!!s.assume);
   const source = useRef<HTMLTextAreaElement>(null);
   const last = useRef("");
@@ -465,7 +480,12 @@ export function NotebookCell({
             </label>
           )}
           {s.op === "plot" && (
-            <PlotControls s={s} params={params} change={change} />
+            <PlotControls
+              s={s}
+              params={params}
+              change={change}
+              sample={sample}
+            />
           )}
           <div className="bar execute">
             <div role="status" className="feedback">
@@ -506,6 +526,7 @@ export function NotebookCell({
             )}
           </div>
           <ResultView
+            preview={draft?.rev === c.rev ? draft.graph : undefined}
             c={c}
             saved={saved}
             copy={copy}

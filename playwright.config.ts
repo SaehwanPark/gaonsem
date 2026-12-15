@@ -5,6 +5,7 @@ export default defineConfig({
   expect: { timeout: 25000 },
   workers: 2,
   use: {
+    actionTimeout: 15000,
     baseURL: "http://127.0.0.1:4182",
     screenshot: "only-on-failure",
     permissions: ["clipboard-read", "clipboard-write"],
