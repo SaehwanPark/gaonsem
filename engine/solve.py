@@ -12,6 +12,12 @@ def simplify_with(expr, tests):
     if not isinstance(test, s.Equality):
       continue
     d = test.lhs - test.rhs
+    # A repeated quadratic root has residual -D/(4a). The original domain
+    # is checked separately, so a constant multiple of D in the numerator vanishes.
+    if isinstance(expr, s.Expr) and expr != 0 and d != 0:
+      ratio = s.cancel(s.together(expr).as_numer_denom()[0] / d)
+      if ratio.is_finite is True and not ratio.free_symbols:
+        return s.S.Zero
     for v in sorted(d.free_symbols, key=str):
       if d.is_polynomial(v) and s.degree(d, v) == 1 and d.expand().coeff(v).is_zero is False:
         expr = expr.subs(v, -d.subs(v, 0) / d.expand().coeff(v))
@@ -220,19 +226,22 @@ class Solver:
         self.linear(s.Matrix([[b, -c]]), g)
         continue
       d = s.factor(b * b - 4 * a * c) if b != 0 else s.cancel(-c / a)
-      for positive, g1 in partition(s.Gt(d, 0), g):
-        if positive:
+      # With a nonzero leading coefficient, -c/a vanishes exactly when c does.
+      for sign, test in [(1, s.Gt(d, 0)), (0, s.Eq(d if b != 0 else c, 0)), (-1, s.Lt(d, 0))]:
+        known = check(test, [t for _, t in g])
+        if known is s.false:
+          continue
+        branch = g + ([] if known is s.true else [("branch", known)])
+        if sign == 1:
           roots = [
-            (-b + sign * s.sqrt(d)) / (2 * a) if b != 0 else sign * s.sqrt(d)
-            for sign in (-1, 1)
+            (-b + direction * s.sqrt(d)) / (2 * a) if b != 0 else direction * s.sqrt(d)
+            for direction in (-1, 1)
           ]
-          self.answer([[v] for v in roots], g1)
+          self.answer([[v] for v in roots], branch)
+        elif sign == 0:
+          self.answer([[-b / (2 * a)]], branch)
         else:
-          for zero, g2 in partition(s.Eq(d, 0), g1):
-            if zero:
-              self.answer([[-b / (2 * a)]], g2)
-            else:
-              self.empty(g2)
+          self.empty(branch)
 
   def run(self):
     reduced = [s.cancel(f).as_numer_denom()[0] for f in self.originals]

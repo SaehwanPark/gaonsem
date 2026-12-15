@@ -10,7 +10,7 @@ import {
   isCondition,
   display,
 } from "./parser";
-export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.2";
+export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.3";
 export const commands = {
   exact: "정확히 계산",
   simplify: "단순화",
@@ -362,7 +362,10 @@ function splitList(s: string, field: string) {
   for (let i = 0; i <= s.length; i++) {
     if (s[i] === "[") brackets++;
     if (s[i] === "]") brackets--;
-    if (i === s.length || (!brackets && ",;\n".includes(s[i]))) {
+    if (
+      i === s.length ||
+      (!brackets && s[i - 1] !== "\\" && ",;\n".includes(s[i]))
+    ) {
       try {
         list.push(...items(parse(s.slice(offset, i), field)));
       } catch (e) {

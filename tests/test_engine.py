@@ -69,3 +69,12 @@ def test_abs_derivative():
   result = differentiate(s.Abs(x), x, 1, [], [])
   assert [r["answer"] for r in result["rows"]] == ["-1", "1", ""]
   assert result["rows"][-1]["status"] == "undefined"
+
+
+def test_quadratic_discriminant_branches():
+  c = symbol("c")
+  solved = Solver([a * x * x + b * x + c], [x], []).run()
+  assert solved["title"] == "모든 경우 확인"
+  assert [len(r["values"]) for r in solved["rows"]] == [2, 1, 0, 1, 0, 0]
+  simple = Solver([a * x * x - b], [x], []).run()
+  assert [t["source"] for t in simple["rows"][1]["conditions"]] == ["a!=0", "b=0"]
