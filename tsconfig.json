@@ -1,9 +1,16 @@
 {
-  "compilerOptions":{
-    "target":"ES2023","lib":["ES2023","DOM","DOM.Iterable"],"strict":true,
-    "module":"ESNext","moduleResolution":"bundler","skipLibCheck":true,
-    "types":["vite/client","node"],"jsx":"react-jsx","noEmit":true,
-    "noUnusedLocals":true,"noUnusedParameters":true
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "strict": true,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "skipLibCheck": true,
+    "types": ["vite/client", "node"],
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
   },
-  "include":["src","tests","*.ts"]
+  "include": ["src", "tests", "*.ts"]
 }

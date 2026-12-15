@@ -1,1 +1,1 @@
-{"linter":{"rules":{"suspicious":{"noArrayIndexKey":"off"}}}}
+{ "linter": { "rules": { "suspicious": { "noArrayIndexKey": "off" } } } }

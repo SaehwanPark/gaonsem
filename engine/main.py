@@ -68,13 +68,19 @@ def calculate(data):
   else:
     f = reader.read(data["es"][0])
   bindings = {}
+  right = Reader()
   for eq in data["bindings"]:
     lhs, rhs = eq["args"]
-    bindings[reader.read(lhs)] = reader.read(rhs)
+    bindings[reader.read(lhs)] = right.read(rhs)
   checks = checked(reader.guards, bindings)
   if isinstance(checks, dict):
     return checks
   guards, proof = checks
+  # Substitution right-hand sides live in the original environment.
+  extra = checked(right.guards, {})
+  if isinstance(extra, dict):
+    return extra
+  guards.extend(extra[0])
   if op == "solve":
     return Solver(equations, variables, guards).run()
   if op == "plot":
@@ -105,6 +111,9 @@ def calculate(data):
     return expression(f, guards, proof, "대입 결과")
   if guards:
     f = s.refine(f, assumptions(guards))
+    for _, test in guards:
+      if isinstance(test, s.GreaterThan) and test.rhs == 0 and op != "diff":
+        f = f.xreplace({s.Abs(test.lhs): test.lhs})
   if op == "diff":
     return differentiate(f, variables[0], data["order"], guards, proof)
   if op == "simplify":

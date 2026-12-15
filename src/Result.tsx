@@ -1,50 +1,161 @@
-import {Copy,CheckCircle2,GitBranch} from 'lucide-react'
-import {type Selection,precision} from './export'
-import {Plot} from './Graph'
-import {engine,type Cell,type Op,type Settings,type Value,type Row,commands} from './model'
-import {names,parse} from './parser'
-import {Command,MathText} from './shared'
+import { Copy, CheckCircle2, GitBranch } from "lucide-react";
+import { type Selection, precision } from "./export";
+import { Plot } from "./Graph";
+import {
+  engine,
+  type Cell,
+  type Op,
+  type Settings,
+  type Value,
+  type Row,
+  commands,
+} from "./model";
+import { names, parse } from "./parser";
+import { Command, MathText } from "./shared";
 
-type Actions={
- c:Cell;saved:boolean;copy:(s:Selection)=>void;change:(s:Partial<Settings>,run?:boolean)=>void
- follow:(r:Row,v:Value,op:Op,approx?:boolean)=>void
-}
-function Next({v,r,follow}:{v:Value;r:Row;follow:Actions['follow']}){
-  let count=0
-  try{count=names([parse(v.source)]).length}catch{return null}
-  const ops:Op[]=count>0?['substitute',count===1?'plot':'diff']:['numeric']
-  return <div className="line next">
-    {(r.values.length>1||v.label)&&<MathText text={(v.label?v.label+'=':'')+v.latex}/>}
-    {ops.map(op=><button type="button" key={op} onClick={()=>follow(r,v,op)}>{commands[op]}</button>)}
-    <Command label="더 보기" value="exact" select={op=>follow(r,v,op)}/>
-  </div>
-}
-export function ResultView({c,saved,copy,change,follow}:Actions){
-  const snap=c.snapshot
-  if(!snap)return null
-  const {result,stale}=snap
-  return <section className={'result'+(stale?' stale':'')} aria-label="결과">
-    <div className="bar">
-      <h3>{result.rows.length>1?<GitBranch/>:<CheckCircle2/>}{result.title}</h3>
-      {stale?<span className="notice">재계산 필요</span>:<div className="line">
-        {saved&&<small>저장 당시 · {snap.version}{snap.version!==engine?' · 현재 엔진과 다름':''}</small>}
-        {result.rows.length>1&&<button type="button" onClick={()=>copy({c})}><Copy/>전체 복사</button>}
-      </div>}
+type Actions = {
+  c: Cell;
+  saved: boolean;
+  copy: (s: Selection) => void;
+  change: (s: Partial<Settings>, run?: boolean) => void;
+  follow: (r: Row, v: Value, op: Op, approx?: boolean) => void;
+};
+function Next({
+  v,
+  r,
+  follow,
+}: {
+  v: Value;
+  r: Row;
+  follow: Actions["follow"];
+}) {
+  let count = 0;
+  try {
+    count = names([parse(v.source)]).length;
+  } catch {
+    return null;
+  }
+  const ops: Op[] =
+    count > 0
+      ? count === 1
+        ? ["substitute", "plot", "diff"]
+        : ["substitute", "diff"]
+      : ["numeric"];
+  return (
+    <div className="line next">
+      {(r.values.length > 1 || v.label) && (
+        <MathText text={(v.label ? v.label + "=" : "") + v.latex} />
+      )}
+      {ops.map((op) => (
+        <button type="button" key={op} onClick={() => follow(r, v, op)}>
+          {commands[op]}
+        </button>
+      ))}
+      <Command
+        label="더 보기"
+        value="exact"
+        select={(op) => follow(r, v, op)}
+      />
     </div>
-    {result.graph&&<Plot g={result.graph} change={change} disabled={stale}/>}
-    {result.rows.map(r=><div key={r.id} className="answer">
-      <div className="conclusion">{r.label&&<small>{r.label}</small>}{r.answer&&<MathText block text={r.answer}/>}
-        {r.approximate&&<><strong className="decimal">≈ {r.approximate.decimal}</strong><small>{precision(r)}</small></>}
+  );
+}
+export function ResultView({ c, saved, copy, change, follow }: Actions) {
+  const snap = c.snapshot;
+  if (!snap) return null;
+  const { result, stale } = snap;
+  return (
+    <section className={"result" + (stale ? " stale" : "")} aria-label="결과">
+      <div className="bar">
+        <h3>
+          {result.rows.length > 1 ? <GitBranch /> : <CheckCircle2 />}
+          {result.title}
+        </h3>
+        {stale ? (
+          <span className="notice">재계산 필요</span>
+        ) : (
+          <div className="line">
+            {saved && (
+              <small>
+                저장 당시 · {snap.version}
+                {snap.version !== engine ? " · 현재 엔진과 다름" : ""}
+              </small>
+            )}
+            {result.rows.length > 1 && (
+              <button type="button" onClick={() => copy({ c })}>
+                <Copy />
+                전체 복사
+              </button>
+            )}
+          </div>
+        )}
       </div>
-      <div className="conditions">{!!r.conditions.length&&<small>적용 조건</small>}
-        {r.conditions.map(t=><MathText key={t.origin+t.source} text={t.latex}/>)}
-      </div>
-      {!stale&&<div className="actions">
-        {r.values.map(v=><Next key={v.id} v={v} r={r} follow={follow}/>)}
-        {r.approximate&&<button type="button" onClick={()=>follow(r,{id:'decimal',label:'',latex:r.approximate?.decimal??'',source:(r.approximate?.decimal??'').replace(/E([+-]?\d+)/i,'*10^($1)')},'exact',true)}>근삿값 사용</button>}
-        <button type="button" onClick={()=>copy({c,r})}><Copy/>복사</button>
-      </div>}
-    </div>)}
-    {!!result.proof.length&&<details><summary>검산과 근거</summary><ul>{result.proof.map((t,i)=><li key={i}>{t}</li>)}</ul></details>}
-  </section>
+      {result.graph && (
+        <Plot g={result.graph} change={change} disabled={stale} />
+      )}
+      {result.rows.map((r) => (
+        <div key={r.id} className="answer">
+          <div className="conclusion">
+            {r.label && <small>{r.label}</small>}
+            {r.answer && <MathText block text={r.answer} />}
+            {r.approximate && (
+              <>
+                <strong className="decimal">≈ {r.approximate.decimal}</strong>
+                <small>{precision(r)}</small>
+              </>
+            )}
+          </div>
+          <div className="conditions">
+            {!!r.conditions.length && <small>적용 조건</small>}
+            {r.conditions.map((t) => (
+              <MathText key={t.origin + t.source} text={t.latex} />
+            ))}
+          </div>
+          {!stale && (
+            <div className="actions">
+              {r.values.map((v) => (
+                <Next key={v.id} v={v} r={r} follow={follow} />
+              ))}
+              {r.approximate && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    follow(
+                      r,
+                      {
+                        id: "decimal",
+                        label: "",
+                        latex: r.approximate?.decimal ?? "",
+                        source: (r.approximate?.decimal ?? "").replace(
+                          /E([+-]?\d+)/i,
+                          "*10^($1)",
+                        ),
+                      },
+                      "exact",
+                      true,
+                    )
+                  }
+                >
+                  근삿값 사용
+                </button>
+              )}
+              <button type="button" onClick={() => copy({ c, r })}>
+                <Copy />
+                복사
+              </button>
+            </div>
+          )}
+        </div>
+      ))}
+      {!!result.proof.length && (
+        <details>
+          <summary>검산과 근거</summary>
+          <ul>
+            {result.proof.map((t, i) => (
+              <li key={i}>{t}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
 }

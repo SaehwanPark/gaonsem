@@ -1,114 +1,480 @@
-import {lazy,Suspense,useRef,useState} from 'react'
-import {ArrowUpRight,Copy,Play,Square,Trash2,Plus,Unlink,AlertCircle,LoaderCircle} from 'lucide-react'
-import {type Cell,type Settings,type Row,type Value,type Op,prepare,expressions,symbols,follow} from './model'
-import {Diagnostic,tex,display} from './parser'
-import {MathText,Command} from './shared'
-import type {Run} from './queue'
-import {PlotControls} from './Graph'
-import {ResultView} from './Result'
-import type {Selection} from './export'
-const Visual=lazy(()=>import('./Visual'))
-type Props={
- c:Cell;number:string;status?:Run;saved:boolean;blocked:boolean;parent?:string
- edit:(patch:Partial<Cell>,run?:boolean)=>void
- run:()=>void;cancel:()=>void;remove:()=>void;add:(newCell:Cell)=>void;copy:(s:Selection)=>void
-}
-export function analyze(c:Cell){
-  let latex='',all:string[]=[]
-  try{
-    const es=expressions(c)
-    latex=es.map(e=>tex(e)).join(',\\quad ')
-    all=symbols(c,es)
-    prepare(c)
-    return {latex,all}
-  }catch(e){return {latex,all,error:e instanceof Diagnostic?e:new Diagnostic('입력 형식을 확인하세요.')}}
-}
-function message(run?:Run){
-  switch(run?.state){
-    case 'running':return '계산 중 · 첫 실행에는 계산기를 준비합니다.'
-    case 'queued':return '대기 중'
-    case 'timeout':return '시간 초과 · 식을 나누어 실행하세요.'
-    case 'error':return run.message
-    case 'unsupported':return '미지원 · '+run.message
-    case 'cancelled':return '중단됨 · 다시 실행할 수 있습니다.'
-    case 'done':return '계산 완료'
+import { lazy, Suspense, useRef, useState } from "react";
+import {
+  ArrowUpRight,
+  Copy,
+  Play,
+  Square,
+  Trash2,
+  Plus,
+  Unlink,
+  AlertCircle,
+  LoaderCircle,
+} from "lucide-react";
+import {
+  type Cell,
+  type Settings,
+  type Row,
+  type Value,
+  type Op,
+  prepare,
+  expressions,
+  symbols,
+  follow,
+} from "./model";
+import { Diagnostic, tex, display } from "./parser";
+import { MathText, Command } from "./shared";
+import type { Run } from "./queue";
+import { PlotControls } from "./Graph";
+import { ResultView } from "./Result";
+import type { Selection } from "./export";
+const Visual = lazy(() => import("./Visual"));
+type Props = {
+  c: Cell;
+  number: string;
+  status?: Run;
+  saved: boolean;
+  blocked: boolean;
+  parent?: string;
+  upstream?: Cell;
+  edit: (patch: Partial<Cell>, run?: boolean) => void;
+  run: () => void;
+  cancel: () => void;
+  remove: () => void;
+  add: (newCell: Cell) => void;
+  copy: (s: Selection) => void;
+};
+export function analyze(c: Cell) {
+  let latex = "",
+    all: string[] = [];
+  try {
+    const es = expressions(c);
+    latex = es.map((e) => tex(e)).join(",\\quad ");
+    all = symbols(c, es);
+    prepare(c);
+    return { latex, all };
+  } catch (e) {
+    return {
+      latex,
+      all,
+      error:
+        e instanceof Diagnostic ? e : new Diagnostic("입력 형식을 확인하세요."),
+    };
   }
 }
-export function NotebookCell({c,number,status,saved,blocked,parent,edit,run,cancel,remove,add,copy}:Props){
-  const s=c.settings
-  const [assume,setAssume]=useState(!!s.assume)
-  const source=useRef<HTMLTextAreaElement>(null)
-  const last=useRef('')
-  const {latex,all,error}=analyze(c)
-  if(latex)last.current=latex
-  const selected=s.vars.length?s.vars:all.length===1?all:[]
-  const hasVars=['diff','solve','plot'].includes(s.op)
-  const params=all.filter(k=>!hasVars||!selected.includes(k))
-  const busy=status?.state==='running'||status?.state==='queued'
-  const change=(patch:Partial<Settings>,execute=false)=>edit({settings:{...s,...patch}},execute)
-  function update(value:string){
-    const op=value.includes('=')&&s.op==='exact'?'solve':!value.includes('=')&&s.op==='solve'?'exact':s.op
-    edit({source:value,settings:{...s,op,vars:[]}})
+function message(run?: Run) {
+  switch (run?.state) {
+    case "running":
+      return "계산 중 · 첫 실행에는 계산기를 준비합니다.";
+    case "queued":
+      return "대기 중";
+    case "timeout":
+      return "시간 초과 · 식을 나누어 실행하세요.";
+    case "error":
+      return run.message;
+    case "unsupported":
+      return "미지원 · " + run.message;
+    case "cancelled":
+      return "중단됨 · 다시 실행할 수 있습니다.";
+    case "done":
+      return "계산 완료";
   }
-  function focusError(){
-    if(!error)return
-    if(error.field==='source'&&c.visual)edit({visual:false})
-    requestAnimationFrame(()=>{
-      const el=document.getElementById(c.id)?.querySelector<HTMLInputElement|HTMLTextAreaElement>('[data-field="'+error.field+'"]')
-      el?.focus()
-      if(el?.type==='text'||el?.type==='textarea')el.setSelectionRange(error.start,error.end)
-    })
+}
+export function NotebookCell({
+  c,
+  number,
+  status,
+  saved,
+  blocked,
+  parent,
+  upstream,
+  edit,
+  run,
+  cancel,
+  remove,
+  add,
+  copy,
+}: Props) {
+  const s = c.settings;
+  const [assume, setAssume] = useState(!!s.assume);
+  const source = useRef<HTMLTextAreaElement>(null);
+  const last = useRef("");
+  const { latex, all, error } = analyze(c);
+  if (latex) last.current = latex;
+  const selected = s.vars.length ? s.vars : all.length === 1 ? all : [];
+  const hasVars = ["diff", "solve", "plot"].includes(s.op);
+  const params = all.filter((k) => !hasVars || !selected.includes(k));
+  const busy = status?.state === "running" || status?.state === "queued";
+  const change = (patch: Partial<Settings>, execute = false) =>
+    edit({ settings: { ...s, ...patch } }, execute);
+  function update(value: string) {
+    const op =
+      value.includes("=") && s.op === "exact"
+        ? "solve"
+        : !value.includes("=") && s.op === "solve"
+          ? "exact"
+          : s.op;
+    edit({ source: value, settings: { ...s, op, vars: [] } });
   }
-  function reuse(r:Row,v:Value,op:Op,approx=false){add(follow(c,r,v,op,approx))}
-  const math=c.kind==='math'
-  const visual=c.visual&&!/[\n;]/.test(c.source)
-  return <article id={c.id} className={'cell '+(math?'':'note')} onKeyDownCapture={e=>{
-    if(math&&e.key==='Enter'&&e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();e.stopPropagation();if(!busy){if(error)focusError();else if(!blocked)run()}}
-  }}>
-    <div className="bar cell-head">
-      <div className="line"><span className="ordinal">{number}</span><b>{math?'계산':'설명'}</b>
-        {(c.ref||c.missing)&&<>{c.ref&&<a href={'#'+c.ref.cell}>{parent??'출처'}의 답<ArrowUpRight/></a>}<button type="button" title="정확식과 조건을 유지하고 연결 끊기" onClick={()=>edit({ref:undefined,missing:false})}><Unlink/>독립 사본</button></>}
-        {c.approx&&<small>근사 입력 · 정확도 미확인</small>}
-      </div>
-      <div className="line">
-        {math&&<div className="tabs">
-          <button type="button" aria-pressed={visual} disabled={/[\n;]/.test(c.source)||!!c.source&&!latex&&!visual} onClick={()=>edit({visual:true})}>수식</button>
-          <button type="button" aria-pressed={!visual} onClick={()=>edit({visual:false})}>LaTeX</button>
-        </div>}
-        <button type="button" aria-label="셀 복제" title="셀 복제" onClick={()=>add({...c,id:crypto.randomUUID(),snapshot:undefined,ref:undefined,missing:false,rev:0})}><Copy/></button>
-        <button type="button" aria-label="셀 삭제" title="셀 삭제" onClick={remove}><Trash2/></button>
-      </div>
-    </div>
-    {!math?<textarea aria-label="설명" placeholder="설명이나 메모를 적으세요." value={c.source} rows={Math.max(2,c.source.split('\n').length)} onChange={e=>edit({source:e.target.value})}/>:
-    <>
-      {visual?<Suspense fallback={<p>편집기 준비 중…</p>}><Visual latex={latex} change={update} locked={!!c.ref}/></Suspense>:
-      <textarea ref={source} data-field="source" aria-label="LaTeX 원문" spellCheck={false} className="source" readOnly={!!c.ref} rows={Math.min(12,Math.max(2,c.source.split('\n').length))} value={c.source} onChange={e=>update(e.target.value)} placeholder={'수식을 입력하세요.  예) (x^2-1)/(x-1)'}/>}
-      {s.op==='solve'&&!c.ref&&<button type="button" onClick={()=>{edit({visual:false,source:c.source+'\n'});requestAnimationFrame(()=>{source.current?.focus();source.current?.setSelectionRange(c.source.length+1,c.source.length+1)})}}><Plus/>식 추가</button>}
-      {(latex||last.current)&&<div className="interpret"><small>{latex?'해석':'이전 해석'}</small><MathText text={latex||last.current}/>
-        {hasVars&&!!params.length&&<small>매개변수 {params.map(k=><MathText key={k} text={display(k)}/>)}</small>}
-        {c.inherited.map(t=><span className="tag" key={t.origin+t.source}><MathText text={t.latex}/></span>)}
-      </div>}
-      <div className="controls line">
-        <Command value={s.op} select={op=>change({op,vars:[]})}/>
-        {hasVars&&!!all.length&&<div data-field="vars" className="line variables"><small>{s.op==='solve'?'미지수':s.op==='plot'?'가로축':'변수'}</small>
-          {all.map(k=><button type="button" key={k} aria-label={'변수 '+k} aria-pressed={selected.includes(k)} onClick={()=>change({vars:s.op==='solve'?s.vars.includes(k)?s.vars.filter(v=>v!==k):[...s.vars,k]:[k]})}><MathText text={display(k)}/>{selected.length>1&&selected.includes(k)&&<sup>{selected.indexOf(k)+1}</sup>}</button>)}
-        </div>}
-        {s.op==='substitute'&&<label>대입값<input data-field="bindings" value={s.bindings} onChange={e=>change({bindings:e.target.value})} placeholder={all.map((x,i)=>display(x)+'='+(i+1)).join(', ')}/></label>}
-        {s.op==='numeric'&&<label>유효 자릿수<input type="number" min={1} max={1000} data-field="digits" value={s.digits||''} onChange={e=>change({digits:Number(e.target.value)})}/></label>}
-        {s.op==='diff'&&<label>차수<input type="number" min={1} max={50} data-field="order" value={s.order||''} onChange={e=>change({order:Number(e.target.value)})}/></label>}
-        <span className="tag">ℝ 실수</span>
-        <button type="button" aria-expanded={assume} onClick={()=>setAssume(!assume)}><Plus/>가정{s.assume&&!assume?' 있음':''}</button>
-      </div>
-      {assume&&<label className="wide">가정<input data-field="assume" placeholder="x>0, a!=0, n∈ℤ" value={s.assume} onChange={e=>change({assume:e.target.value})}/></label>}
-      {s.op==='plot'&&<PlotControls s={s} params={params} change={change}/>}
-      <div className="bar execute">
-        <div role="status" className="feedback">
-          {blocked?<span className="notice">출처 필요 · 원래 풀이에서 답을 다시 선택하세요.</span>:error&&c.source?<button type="button" className="error" onClick={focusError}><AlertCircle/>{error.field==='source'?'위치 '+(error.start+1)+' · ':''}{error.message}</button>:
-          status?<span className={status.state==='done'?'sr':''}>{busy&&<LoaderCircle className="spin"/>}{message(status)}</span>:null}
+  function focusError() {
+    if (!error) return;
+    if (error.field === "source" && c.visual) edit({ visual: false });
+    requestAnimationFrame(() => {
+      const el = document
+        .getElementById(c.id)
+        ?.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+          '[data-field="' + error.field + '"]',
+        );
+      el?.focus();
+      if (el?.type === "text" || el?.type === "textarea")
+        el.setSelectionRange(error.start, error.end);
+    });
+  }
+  function reuse(r: Row, v: Value, op: Op, approx = false) {
+    add(follow(c, r, v, op, approx));
+  }
+  const math = c.kind === "math";
+  const visual = c.visual && !/[\n;]/.test(c.source);
+  return (
+    <article
+      id={c.id}
+      className={"cell " + (math ? "" : "note")}
+      onKeyDownCapture={(e) => {
+        if (
+          math &&
+          e.key === "Enter" &&
+          e.shiftKey &&
+          !e.nativeEvent.isComposing
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!busy) {
+            if (error) focusError();
+            else if (!blocked) run();
+          }
+        }
+      }}
+    >
+      <div className="bar cell-head">
+        <div className="line">
+          <span className="ordinal">{number}</span>
+          <b>{math ? "계산" : "설명"}</b>
+          {(c.ref || c.missing) && (
+            <>
+              {c.ref && (
+                <a href={"#" + c.ref.cell}>
+                  {c.snapshot?.result.rows[0]?.status === "inapplicable"
+                    ? "원래 풀이 보기"
+                    : (parent ?? "출처") + "의 답"}
+                  <ArrowUpRight />
+                </a>
+              )}
+              <button
+                type="button"
+                title="정확식과 조건을 유지하고 연결 끊기"
+                onClick={() => edit({ ref: undefined, missing: false })}
+              >
+                <Unlink />
+                독립 사본
+              </button>
+            </>
+          )}
+          {c.approx && <small>근사 입력 · 정확도 미확인</small>}
         </div>
-        {busy?<button type="button" className="cancel" onClick={cancel}><Square/>취소</button>:<button type="button" className="primary" disabled={!!error||blocked} onClick={run}><Play fill="currentColor"/>실행 <kbd>⇧ Enter</kbd></button>}
+        <div className="line">
+          {math && (
+            <div className="tabs">
+              <button
+                type="button"
+                aria-pressed={visual}
+                disabled={
+                  /[\n;]/.test(c.source) || (!!c.source && !latex && !visual)
+                }
+                onClick={() => edit({ visual: true })}
+              >
+                수식
+              </button>
+              <button
+                type="button"
+                aria-pressed={!visual}
+                onClick={() => edit({ visual: false })}
+              >
+                LaTeX
+              </button>
+            </div>
+          )}
+          <button
+            type="button"
+            aria-label="셀 복제"
+            title="셀 복제"
+            onClick={() =>
+              add({
+                ...c,
+                id: crypto.randomUUID(),
+                snapshot: undefined,
+                ref: undefined,
+                missing: false,
+                rev: 0,
+              })
+            }
+          >
+            <Copy />
+          </button>
+          <button
+            type="button"
+            aria-label="셀 삭제"
+            title="셀 삭제"
+            onClick={remove}
+          >
+            <Trash2 />
+          </button>
+        </div>
       </div>
-      <ResultView c={c} saved={saved} copy={copy} change={change} follow={reuse}/>
-    </>}
-  </article>
+      {!math ? (
+        <textarea
+          aria-label="설명"
+          placeholder="설명이나 메모를 적으세요."
+          value={c.source}
+          rows={Math.max(2, c.source.split("\n").length)}
+          onChange={(e) => edit({ source: e.target.value })}
+        />
+      ) : (
+        <>
+          {blocked && upstream?.snapshot && !upstream.snapshot.stale && (
+            <div className="line">
+              <small>연결할 답 선택</small>
+              {upstream.snapshot.result.rows.map((r) =>
+                r.values.map((v) => (
+                  <button
+                    type="button"
+                    key={r.id + v.id}
+                    className="outline"
+                    onClick={() => {
+                      const link = follow(upstream, r, v, s.op);
+                      edit({
+                        source: link.source,
+                        inherited: link.inherited,
+                        ref: link.ref,
+                        missing: false,
+                        visual: false,
+                        approx: link.approx,
+                        settings: {
+                          ...s,
+                          original: link.settings.original,
+                          vars: [],
+                        },
+                      });
+                    }}
+                  >
+                    <MathText
+                      text={[v.latex, ...r.conditions.map((t) => t.latex)].join(
+                        ",\\;",
+                      )}
+                    />
+                  </button>
+                )),
+              )}
+            </div>
+          )}
+          {visual ? (
+            <Suspense fallback={<p>편집기 준비 중…</p>}>
+              <Visual latex={latex} change={update} locked={!!c.ref} />
+            </Suspense>
+          ) : (
+            <textarea
+              ref={source}
+              data-field="source"
+              aria-label="LaTeX 원문"
+              spellCheck={false}
+              className="source"
+              readOnly={!!c.ref}
+              rows={Math.min(12, Math.max(2, c.source.split("\n").length))}
+              value={c.source}
+              onChange={(e) => update(e.target.value)}
+              placeholder={"수식을 입력하세요.  예) (x^2-1)/(x-1)"}
+            />
+          )}
+          {s.op === "solve" && !c.ref && (
+            <button
+              type="button"
+              onClick={() => {
+                edit({ visual: false, source: c.source + "\n" });
+                requestAnimationFrame(() => {
+                  source.current?.focus();
+                  source.current?.setSelectionRange(
+                    c.source.length + 1,
+                    c.source.length + 1,
+                  );
+                });
+              }}
+            >
+              <Plus />식 추가
+            </button>
+          )}
+          {(latex || last.current) && (
+            <div className="interpret">
+              <small>{latex ? "해석" : "이전 해석"}</small>
+              <MathText text={latex || last.current} />
+              {hasVars && !!params.length && (
+                <small>
+                  매개변수{" "}
+                  {params.map((k) => (
+                    <MathText key={k} text={display(k)} />
+                  ))}
+                </small>
+              )}
+              {c.inherited.map((t) => (
+                <span className="tag" key={t.origin + t.source}>
+                  <MathText text={t.latex} />
+                </span>
+              ))}
+            </div>
+          )}
+          <div className="controls line">
+            <Command value={s.op} select={(op) => change({ op, vars: [] })} />
+            {hasVars && !!all.length && (
+              <div data-field="vars" className="line variables">
+                <small>
+                  {s.op === "solve"
+                    ? "미지수"
+                    : s.op === "plot"
+                      ? "가로축"
+                      : "변수"}
+                </small>
+                {all.map((k) => (
+                  <button
+                    type="button"
+                    key={k}
+                    aria-label={"변수 " + k}
+                    aria-pressed={selected.includes(k)}
+                    onClick={() =>
+                      change({
+                        vars:
+                          s.op === "solve"
+                            ? s.vars.includes(k)
+                              ? s.vars.filter((v) => v !== k)
+                              : [...s.vars, k]
+                            : [k],
+                      })
+                    }
+                  >
+                    <MathText text={display(k)} />
+                    {selected.length > 1 && selected.includes(k) && (
+                      <sup>{selected.indexOf(k) + 1}</sup>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+            {s.op === "substitute" && (
+              <label>
+                대입값
+                <input
+                  data-field="bindings"
+                  value={s.bindings}
+                  onChange={(e) => change({ bindings: e.target.value })}
+                  placeholder={all
+                    .map((x, i) => display(x) + "=" + (i + 1))
+                    .join(", ")}
+                />
+              </label>
+            )}
+            {s.op === "numeric" && (
+              <label>
+                유효 자릿수
+                <input
+                  type="number"
+                  min={1}
+                  max={1000}
+                  data-field="digits"
+                  value={s.digits || ""}
+                  onChange={(e) => change({ digits: Number(e.target.value) })}
+                />
+              </label>
+            )}
+            {s.op === "diff" && (
+              <label>
+                차수
+                <input
+                  type="number"
+                  min={1}
+                  max={50}
+                  data-field="order"
+                  value={s.order || ""}
+                  onChange={(e) => change({ order: Number(e.target.value) })}
+                />
+              </label>
+            )}
+            <span className="tag">ℝ 실수</span>
+            <button
+              type="button"
+              aria-expanded={assume}
+              onClick={() => setAssume(!assume)}
+            >
+              <Plus />
+              가정{s.assume && !assume ? " 있음" : ""}
+            </button>
+          </div>
+          {assume && (
+            <label className="wide">
+              가정
+              <input
+                data-field="assume"
+                placeholder="x>0, a!=0, n∈ℤ"
+                value={s.assume}
+                onChange={(e) => change({ assume: e.target.value })}
+              />
+            </label>
+          )}
+          {s.op === "plot" && (
+            <PlotControls s={s} params={params} change={change} />
+          )}
+          <div className="bar execute">
+            <div role="status" className="feedback">
+              {blocked ? (
+                <span className="notice">
+                  출처 필요 · 원래 풀이에서 답을 다시 선택하세요.
+                </span>
+              ) : error && c.source ? (
+                <button type="button" className="error" onClick={focusError}>
+                  <AlertCircle />
+                  {error.field === "source"
+                    ? "위치 " + (error.start + 1) + " · "
+                    : ""}
+                  {error.message}
+                </button>
+              ) : status ? (
+                <span className={status.state === "done" ? "sr" : ""}>
+                  {busy && <LoaderCircle className="spin" />}
+                  {message(status)}
+                </span>
+              ) : null}
+            </div>
+            {busy ? (
+              <button type="button" className="cancel" onClick={cancel}>
+                <Square />
+                취소
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="primary"
+                disabled={!!error || blocked}
+                onClick={run}
+              >
+                <Play fill="currentColor" />
+                실행 <kbd>⇧ Enter</kbd>
+              </button>
+            )}
+          </div>
+          <ResultView
+            c={c}
+            saved={saved}
+            copy={copy}
+            change={change}
+            follow={reuse}
+          />
+        </>
+      )}
+    </article>
+  );
 }
