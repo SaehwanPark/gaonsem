@@ -36,11 +36,13 @@ function Next({
     return null;
   }
   const ops: Op[] =
-    count > 0
-      ? count === 1
-        ? ["substitute", "plot", "diff"]
-        : ["substitute", "diff"]
-      : ["numeric"];
+    v.source.startsWith("[") && !count
+      ? []
+      : count > 0
+        ? count === 1
+          ? ["substitute", "plot", "diff"]
+          : ["substitute", "diff"]
+        : ["numeric"];
   return (
     <div className="line next">
       {(r.values.length > 1 || v.label) && (

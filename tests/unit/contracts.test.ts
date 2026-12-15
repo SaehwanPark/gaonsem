@@ -1,4 +1,4 @@
-import {matrix,vector} from "../../src/shapes"
+import { matrix, vector } from "../../src/shapes";
 import { describe, test, expect, vi } from "vitest";
 import { parse, tex, Diagnostic } from "../../src/parser";
 import {
@@ -154,10 +154,36 @@ test("같은 리비전의 재실행과 지연 응답, 대기 취소 및 시간 �
   vi.useRealTimers();
 });
 
-test('행렬의 안쪽 차원과 슬라이더에 무관한 기호 차원',()=>{
-  const table={A:matrix('2','3'),x:vector('3')}
-  expect(()=>prepare(cell('x^T A x',{op:'diff',vars:['x'],table}))).toThrow('차원')
-  expect(()=>prepare(cell('Ax+b',{op:'jacobian',vars:['x'],table:{...table,b:vector('3')}}))).toThrow('크기')
-  expect(()=>prepare(cell('Ax+b',{op:'jacobian',vars:['x'],table:{...table,b:vector('2')}}))).not.toThrow()
-  expect(prepare(cell('\\|Xw-y\\|_2^2+\\lambda\\|w\\|_2^2',{op:'diff',vars:['w'],table:{X:matrix('m','n'),w:vector('n'),y:vector('m')}})).declarations).toHaveLength(3)
-})
+test("행렬의 안쪽 차원과 슬라이더에 무관한 기호 차원", () => {
+  const table = { A: matrix("2", "3"), x: vector("3") };
+  expect(() =>
+    prepare(cell("x^T A x", { op: "diff", vars: ["x"], table })),
+  ).toThrow("차원");
+  expect(() =>
+    prepare(
+      cell("Ax+b", {
+        op: "jacobian",
+        vars: ["x"],
+        table: { ...table, b: vector("3") },
+      }),
+    ),
+  ).toThrow("크기");
+  expect(() =>
+    prepare(
+      cell("Ax+b", {
+        op: "jacobian",
+        vars: ["x"],
+        table: { ...table, b: vector("2") },
+      }),
+    ),
+  ).not.toThrow();
+  expect(
+    prepare(
+      cell("\\|Xw-y\\|_2^2+\\lambda\\|w\\|_2^2", {
+        op: "diff",
+        vars: ["w"],
+        table: { X: matrix("m", "n"), w: vector("n"), y: vector("m") },
+      }),
+    ).declarations,
+  ).toHaveLength(3);
+});

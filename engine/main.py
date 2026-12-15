@@ -71,10 +71,22 @@ def calculate(data):
   else:
     f = reader.read(data["es"][0])
   bindings = {}
-  right = Reader()
+  right = Reader(ctx.table)
   for eq in data["bindings"]:
     lhs, rhs = eq["args"]
-    bindings[reader.read(lhs)] = right.read(rhs)
+    key, value = reader.read(lhs), right.read(rhs)
+    if key.is_Matrix:
+      if not value.is_Matrix:
+        raise Unsupported("행렬이나 열벡터를 대입하세요.")
+      if key.T in ctx.symmetric and value != value.T:
+        raise Unsupported("대칭 가정에 맞는 행렬을 대입하세요.")
+    bindings[key] = value
+  if op in ("exact", "factor", "simplify", "expand", "numeric", "solve", "substitute"):
+    if op == "solve" and set(variables).intersection(ctx.given):
+      raise Unsupported("미지수의 지정값을 비우세요.")
+    if set(bindings).intersection(ctx.given):
+      raise Unsupported("지정값과 대입값이 중복됩니다.")
+    bindings.update(ctx.given)
   checks = checked(reader.guards, bindings)
   if isinstance(checks, dict):
     return checks
@@ -93,7 +105,9 @@ def calculate(data):
   if op == "solve" and any(x.is_Matrix for x in variables):
     raise Unsupported("방정식 풀기에서는 스칼라 미지수를 선택하세요.")
   if op == "solve":
-    return Solver(equations, variables, guards).run()
+    return Solver([substitute(f, bindings) for f in equations], variables, guards).run()
+  if op not in ("diff", "plot", "substitute"):
+    f = substitute(f, bindings).doit()
   if op == "plot":
     return graph(f, variables[0], guards, data["plot"])
   if op == "numeric":
@@ -117,21 +131,17 @@ def calculate(data):
       "numeric",
     )
   if op == "substitute":
-    f = substitute(f, bindings)
+    f = substitute(f, bindings).doit()
     proof.append("우변을 대입 전 환경에서 읽고 동시에 대입했습니다.")
     return expression(f, guards, proof, "대입 결과")
-  if ctx.given:
-    checks = checked(guards, ctx.given)
-    if isinstance(checks, dict):
-      return checks
-    guards = checks[0]
-    f = ctx.at(f)
   if guards:
     f = s.refine(f, assumptions(guards))
     for _, test in guards:
       if isinstance(test, s.GreaterThan) and test.rhs == 0 and op != "diff":
         f = f.xreplace({s.Abs(test.lhs): test.lhs})
   if op == "diff":
+    if ctx.given:
+      raise Unsupported("스칼라 미분 결과에서 대입을 선택하세요. 기호표 지정값은 지워 주세요.")
     return differentiate(f, variables[0], data["order"], guards, proof)
   if op == "simplify":
     num, den = s.fraction(f)

@@ -1,4 +1,4 @@
-import {matrix,vector} from "./shapes"
+import { matrix, vector } from "./shapes";
 import { cell, type Settings } from "./model";
 export type Example = {
   title: string;
@@ -74,10 +74,42 @@ export const examples: Example[] = [
     options: { op: "solve", vars: ["x"] },
     description: "첫 답에 a=3, b=1을 대입해 보세요.",
   },
-  {title:"비대칭 이차형식",source:"x^T A x",options:{op:"gradient",vars:["x"],table:{x:vector("n","[1;2]"),A:matrix("n","n","[1,2;0,3]")}},description:"그래디언트와 대입값 (6, 14)를 비교하세요."},
-  {title:"선형 사상의 야코비안",source:"Ax+b",options:{op:"jacobian",vars:["x"],table:{A:matrix("m","n"),x:vector("n"),b:vector("m")}},description:"출력과 입력의 차원이 각각 행과 열이 됩니다."},
-  {title:"행렬의 제곱 노름",source:"\\|X\\|_F^2",options:{op:"gradient",vars:["X"],table:{X:matrix("m","n")}},description:"프로베니우스 노름 제곱의 행렬 미분입니다."},
-  {title:"릿지 목적식의 기울기",source:"\\|Xw-y\\|_2^2+\\lambda\\|w\\|_2^2",options:{op:"gradient",vars:["w"],table:{X:matrix("m","n"),w:vector("n"),y:vector("m")}},description:"그래디언트와 헤시안을 비교해 보세요."},
+  {
+    title: "비대칭 이차형식",
+    source: "x^T A x",
+    options: {
+      op: "gradient",
+      vars: ["x"],
+      table: { x: vector("n", "[1;2]"), A: matrix("n", "n", "[1,2;0,3]") },
+    },
+    description: "그래디언트와 대입값 (6, 14)를 비교하세요.",
+  },
+  {
+    title: "선형 사상의 야코비안",
+    source: "Ax+b",
+    options: {
+      op: "jacobian",
+      vars: ["x"],
+      table: { A: matrix("m", "n"), x: vector("n"), b: vector("m") },
+    },
+    description: "출력과 입력의 차원이 각각 행과 열이 됩니다.",
+  },
+  {
+    title: "행렬의 제곱 노름",
+    source: "\\|X\\|_F^2",
+    options: { op: "gradient", vars: ["X"], table: { X: matrix("m", "n") } },
+    description: "프로베니우스 노름 제곱의 행렬 미분입니다.",
+  },
+  {
+    title: "릿지 목적식의 기울기",
+    source: "\\|Xw-y\\|_2^2+\\lambda\\|w\\|_2^2",
+    options: {
+      op: "gradient",
+      vars: ["w"],
+      table: { X: matrix("m", "n"), w: vector("n"), y: vector("m") },
+    },
+    description: "그래디언트와 헤시안을 비교해 보세요.",
+  },
 ];
 export function sample(e: Example) {
   return cell(e.source, e.options);

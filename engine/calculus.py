@@ -9,10 +9,6 @@ def dimension(text):
   return int(text) if text.isdigit() else s.Symbol(text, integer=True, positive=True)
 
 
-def matrix_shape(value):
-  return latex(value.rows) + r"\times " + latex(value.cols)
-
-
 class Context:
   def __init__(self, declarations):
     self.table = {}
@@ -147,10 +143,13 @@ def calculus(data, reader, ctx, guards):
       "대칭 가정 적용 · "
       + ", ".join(latex(x) + "=" + latex(y) for x, y in ctx.symmetric.items())
     )
+  symmetry = (
+    " · 대칭 " + ", ".join(str(x) for x in ctx.symmetric.values()) if ctx.symmetric else ""
+  )
   rows = [
     row(
       latex(answer),
-      title + " · " + str(answer.rows) + " × " + str(answer.cols),
+      title + " · " + str(answer.rows) + " × " + str(answer.cols) + symmetry,
       guards,
       values(("", answer)),
     )
