@@ -124,6 +124,7 @@ export function NotebookCell({
     "integrate",
     "definite",
     "taylor",
+    "sum",
     "limit",
     "solve",
     "plot",

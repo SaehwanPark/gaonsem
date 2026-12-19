@@ -55,3 +55,81 @@ def taylor(f, x, guards, options):
       [row("", "양쪽에서 정수 차수 전개를 확인할 수 없습니다.", status="unresolved")],
       proof,
     )
+
+
+def power_sum(base, harmonic, guards):
+  interior = [*guards, ("branch", base > -1), ("branch", base < 1)]
+  closed = -s.log(1 - base) if harmonic else 1 / (1 - base)
+  proof = [
+    "비율판정으로 절댓값 1 미만에서 절대수렴합니다. 1 초과에서는 일반항이 0으로 가지 않습니다."
+  ]
+  rows = [row(latex(closed), "열린 구간에서 절대수렴", interior, values(("", closed)))]
+  for value in [-1, 1]:
+    tests = [*guards, ("branch", s.Eq(base, value))]
+    if harmonic and value == -1:
+      v = -s.log(2)
+      rows.append(row(latex(v), "교대급수 · 조건수렴", tests, values(("", v))))
+    else:
+      rows.append(
+        row(
+          "",
+          "조화급수 발산" if harmonic else "일반항이 0으로 가지 않아 발산",
+          tests,
+          status="limit",
+        )
+      )
+  proof.append("수렴구간 " + ("[-1, 1)" if harmonic else "(-1, 1)"))
+  return result("멱급수" if harmonic else "등비급수", rows, proof)
+
+
+def summation(f, k, guards, options):
+  from .core import Reader
+
+  a = endpoint(options["start"])
+  reader = Reader()
+  b = s.oo if options["stop"] == "inf" else reader.read(options["stop"])
+  if (
+    not a.is_Integer
+    or k.name in {v.name for v in b.free_symbols}
+    or not (b == s.oo or b.is_Integer or b.is_Symbol)
+  ):
+    raise Unsupported("시작은 정수, 끝은 독립적인 정수 기호나 정수, ∞로 입력하세요.")
+  fixed = [g for g in guards if k not in g[1].free_symbols]
+  if b.is_Symbol:
+    fixed.extend([("branch", s.Contains(b, s.Integers)), ("branch", b >= a)])
+  elif b < a:
+    raise Unsupported("끝 정수는 시작 이상이어야 합니다.")
+  proof = ["인덱스 " + inline(k) + " · " + inline(a) + "부터 " + inline(b) + "까지"]
+  problem = s.Sum(f, (k, a, b))
+  try:
+    for _, test in guards:
+      if (
+        k in test.free_symbols
+        and s.Range(a, b + 1 if b.is_Integer else s.oo).is_subset(test.as_set()) is not True
+      ):
+        raise NotImplementedError
+    if b == s.oo:
+      for base in f.free_symbols - {k}:
+        if f == base**k and a == 0:
+          return power_sum(base, False, fixed)
+        if f == base**k / k and a == 1:
+          return power_sum(base, True, fixed)
+      converges = problem.is_convergent()
+      if converges is s.false:
+        return result("급수 발산", [row("", "수렴하지 않음", fixed, status="limit")], proof)
+      if converges is not s.true:
+        raise NotImplementedError
+    value = problem.doit()
+    if value.has(s.Sum, s.Piecewise, s.zoo, s.oo, s.nan) or value.has(k):
+      raise NotImplementedError
+    return result(
+      "유한합" if b != s.oo else "급수 수렴",
+      [row(latex(value), "합", fixed, values(("", value)))],
+      proof,
+    )
+  except (TypeError, ValueError, NotImplementedError):
+    return result(
+      "합 미확인",
+      [row(latex(problem), "정의역 또는 수렴 미확인", fixed, status="unresolved")],
+      proof,
+    )

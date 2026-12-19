@@ -48,6 +48,10 @@ const fields: Record<string, Field[]> = {
       when: ["method", "수치"],
     },
   ],
+  sum: [
+    { key: "start", label: "시작 정수", initial: "1" },
+    { key: "stop", label: "끝 정수 또는 ∞", initial: "∞", endpoint: true },
+  ],
   taylor: [
     { key: "center", label: "전개점", initial: "0" },
     { key: "degree", label: "최고차수", initial: "3" },

@@ -96,3 +96,13 @@ test("테일러 근사는 다항식만 근사로 이어 쓴다", async ({ page }
   await c.getByText("대입", { exact: true }).click();
   await expect(page.locator("article").last()).toContainText("근사 입력");
 });
+
+test("멱급수의 교대 끝점과 조화급수를 따로 확인한다", async ({ page }) => {
+  const c = page.locator("article");
+  await c.locator(".source").fill("x^k/k");
+  await command(c, "sum");
+  await c.getByLabel("변수 k").click();
+  await run(c);
+  await expect(c.locator(".result")).toContainText("조건수렴");
+  await expect(c.locator(".result")).toContainText("조화급수 발산");
+});

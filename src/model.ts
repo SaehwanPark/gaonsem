@@ -11,7 +11,7 @@ import {
   isCondition,
   display,
 } from "./parser";
-export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.14.0";
+export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.15.0";
 export const commands = {
   exact: "정확히 계산",
   simplify: "단순화",
@@ -23,6 +23,7 @@ export const commands = {
   definite: "정적분",
   multiple: "반복 적분",
   taylor: "테일러 전개",
+  sum: "합과 급수",
   limit: "극한",
   gradient: "그래디언트",
   jacobian: "야코비안",
@@ -549,6 +550,7 @@ export function prepare(c: Cell) {
     "integrate",
     "definite",
     "taylor",
+    "sum",
     "limit",
     "solve",
     "plot",
@@ -569,9 +571,15 @@ export function prepare(c: Cell) {
   if (required && (!vars.length || vars.some((v) => !all.includes(v))))
     bad(s.op === "solve" ? "풀 변수를 선택하세요." : "변수를 선택하세요.");
   if (
-    ["diff", "plot", "integrate", "definite", "taylor", "limit"].includes(
-      s.op,
-    ) &&
+    [
+      "diff",
+      "plot",
+      "integrate",
+      "definite",
+      "taylor",
+      "sum",
+      "limit",
+    ].includes(s.op) &&
     vars.length !== 1
   )
     bad("변수 한 개를 선택하세요.");

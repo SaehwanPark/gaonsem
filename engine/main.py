@@ -22,7 +22,7 @@ from .limits import limits
 from .numeric import numeric
 from .optimization import optimize
 from .plot import graph
-from .series import taylor
+from .series import summation, taylor
 from .solve import Solver
 
 
@@ -64,6 +64,17 @@ def calculate(data):
   for test in data["assume"]:
     reader.guard(reader.read(test), "assumption")
   variables = [ctx.table.get(k, symbol(k)) for k in data["vars"]]
+  if op == "sum":
+    key = data["vars"][0]
+    if (
+      variables[0] in ctx.given
+      or variables[0].is_Matrix
+      or any(variables[0] in t.free_symbols for _, t in reader.guards)
+    ):
+      raise Unsupported("합의 인덱스에 외부 가정이나 값을 지정하지 마세요.")
+    index = s.Symbol(key, integer=True)
+    reader.table = {**ctx.table, key: index}
+    variables = [index]
   if op == "solve":
     equations = [reader.read(e["args"][0]) - reader.read(e["args"][1]) for e in data["es"]]
   else:
@@ -126,6 +137,8 @@ def calculate(data):
     return definite(f, variables[0], guards, data["options"])
   if op == "taylor":
     return taylor(f, variables[0], guards, data["options"])
+  if op == "sum":
+    return summation(f, variables[0], guards, data["options"])
   if op == "limit":
     return limits(f, variables[0], guards, data["options"])
   if op == "plot":
