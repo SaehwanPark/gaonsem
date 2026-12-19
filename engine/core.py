@@ -237,6 +237,8 @@ class Reader:
       self.guard(s.Ne(b, 0))
       return a / b
     if op == "^":
+      if b.is_integer and not b.is_number:
+        return a**b
       if b.is_Rational:
         if abs(b.p) > 1000000 or b.q > 1000000:
           raise Unsupported("지수의 분자와 분모를 100만 이하로 줄이세요.")
