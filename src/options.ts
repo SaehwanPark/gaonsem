@@ -47,6 +47,39 @@ const optimize: Field[] = [
   },
 ];
 const fields: Record<string, Field[]> = {
+  sweep: [
+    {
+      key: "sequence",
+      label: "반복 방식",
+      initial: "목록",
+      choices: ["목록", "구간"],
+    },
+    {
+      key: "list",
+      label: "매개변수 목록",
+      initial: "[-1,0,1]",
+      matrix: true,
+      when: ["sequence", "목록"],
+    },
+    {
+      key: "start",
+      label: "반복 시작",
+      initial: "0",
+      when: ["sequence", "구간"],
+    },
+    {
+      key: "stop",
+      label: "반복 끝",
+      initial: "0.3",
+      when: ["sequence", "구간"],
+    },
+    {
+      key: "step",
+      label: "반복 간격",
+      initial: "0.1",
+      when: ["sequence", "구간"],
+    },
+  ],
   heat: [
     { key: "length", label: "막대 길이", initial: "1" },
     { key: "diffusivity", label: "확산계수", initial: "1" },

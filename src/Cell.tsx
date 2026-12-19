@@ -15,6 +15,7 @@ import {
   LoaderCircle,
 } from "lucide-react";
 import {
+  cell,
   type Cell,
   type Doc,
   type Graph,
@@ -73,6 +74,8 @@ function message(run?: Run) {
   switch (run?.state) {
     case "running":
       return "계산 중 · 첫 실행에는 계산기를 준비합니다.";
+    case "progress":
+      return run.result.title;
     case "queued":
       return "대기 중";
     case "timeout":
@@ -125,6 +128,7 @@ export function NotebookCell({
   const selected = s.vars.length ? s.vars : all.length === 1 ? all : [];
   const hasVars = [
     "diff",
+    "sweep",
     "integrate",
     "definite",
     "taylor",
@@ -142,7 +146,10 @@ export function NotebookCell({
     "maximize",
   ].includes(s.op);
   const params = all.filter((k) => !hasVars || !selected.includes(k));
-  const busy = status?.state === "running" || status?.state === "queued";
+  const busy =
+    status?.state === "progress" ||
+    status?.state === "running" ||
+    status?.state === "queued";
   const change = (patch: Partial<Settings>, execute = false) =>
     edit({ settings: { ...s, ...patch } }, execute);
   function update(value: string) {
@@ -234,6 +241,7 @@ export function NotebookCell({
         <div className="line">
           <span className="ordinal">{number}</span>
           <b>{math ? "계산" : "설명"}</b>
+          {c.copiedFrom && <a href={"#" + c.copiedFrom}>원식 사본</a>}
           {(c.ref || c.missing) && (
             <>
               {c.ref && (
@@ -522,6 +530,32 @@ export function NotebookCell({
                 })
               }
             />
+            {all.length > 0 &&
+              ["exact", "simplify", "plot", "numeric", "substitute"].includes(
+                s.op,
+              ) &&
+              s.system === "real" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const copy = cell(c.source, {
+                      ...s,
+                      op: "sweep",
+                      options: {},
+                      vars: all.length === 1 ? all : [],
+                    });
+                    add({
+                      ...copy,
+                      uses: c.uses,
+                      approx: c.approx,
+                      inherited: c.inherited,
+                      copiedFrom: c.id,
+                    });
+                  }}
+                >
+                  반복 표 만들기
+                </button>
+              )}
             {hasVars && !!all.length && (
               <div data-field="vars" className="line variables">
                 <small>

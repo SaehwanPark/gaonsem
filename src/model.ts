@@ -16,6 +16,7 @@ import {
 export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.45.0";
 export const commands = {
   exact: "정확히 계산",
+  sweep: "매개변수 반복 표",
   define: "함수 정의",
   heat: "막대 열방정식",
   control: "전달함수·보드 선도",
@@ -222,6 +223,7 @@ const cellSchema = z.strictObject({
   related: z.array(value).optional(),
   sample: sample.optional(),
   ref: ref.optional(),
+  copiedFrom: id.optional(),
   uses: z
     .array(
       z.strictObject({ name: z.string().regex(/^[a-zA-Z]{1,16}$/), cell: id }),
@@ -701,6 +703,7 @@ export function prepare(c: Cell, doc?: Doc) {
     throw new Diagnostic("변수를 중복 선택할 수 없습니다.", 0, 1, "vars");
   const required = [
     "diff",
+    "sweep",
     "integrate",
     "definite",
     "taylor",
@@ -778,6 +781,7 @@ export function prepare(c: Cell, doc?: Doc) {
     [
       "diff",
       "plot",
+      "sweep",
       "integrate",
       "definite",
       "taylor",

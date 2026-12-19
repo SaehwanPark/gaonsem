@@ -162,3 +162,40 @@ def test_likelihood_information_and_open_bound():
   assert "0.5" in answers(r)["추정 후보 · 근사"] or "0.499999" in answers(r)["추정 후보 · 근사"]
   opts.update(loglik=expr("*", num(0), p))
   assert "미제공" in likelihood(s.Matrix([1, 2, 3]), [], None, opts)["rows"][-1]["label"]
+
+
+def test_sweep_exact_endpoints_holes_and_progress():
+  import json
+
+  import pytest
+
+  from engine.core import Unsupported
+  from engine.sweep import points, sweep
+
+  x = s.symbols("x", real=True)
+  opts = {"sequence": "구간", "start": num(0), "stop": num("0.3"), "step": num("0.1")}
+  assert points(opts) == [0, s.Rational(1, 10), s.Rational(1, 5), s.Rational(3, 10)]
+  assert points(dict(opts, start=num(1), stop=num(-1), step=num(-1))) == [1, 0, -1]
+  for step in (0, "0.0001"):
+    with pytest.raises(Unsupported):
+      points(dict(opts, step=num(step)))
+  opts = {"sequence": "목록", "list": expr("matrix", num(-1), num(0), num(1), value="3")}
+  assert sweep(x * x, x, [], opts)["chart"]["rows"] == [[-1, 1], [0, 0], [1, 1]]
+  skipped = {"sequence": "목록", "list": expr("matrix", num(-1), num(1), value="2")}
+  across = sweep(1 / x, x, [("domain", s.Ne(x, 0))], skipped)
+  assert across["chart"]["breaks"] == [1]
+  hole = sweep(x + 1, x, [("domain", s.Ne(x, 0))], skipped)
+  assert hole["chart"]["breaks"] == [1]
+  large = sweep(10 ** (400 * x), x, [], opts)
+  assert large["report"]["rows"][-1][1] == "1" + 400 * "0"
+  assert large["report"]["rows"][0][2] == "완료 · 그래프 범위 밖"
+  assert large["chart"]["rows"] == [[0, 1]]
+  progress = []
+  r = sweep(1 / x, x, [("domain", s.Ne(x, 0))], opts, progress.append)
+  assert r["chart"]["breaks"] == [1]
+  assert "정의되지" in r["report"]["rows"][1][2]
+  assert [v[2] for v in json.loads(progress[-1])["report"]["rows"]] == [
+    "완료",
+    "미계산",
+    "미계산",
+  ]

@@ -1,12 +1,13 @@
 import { z } from "zod";
-import { resultSchema, type RequestData } from "./model";
+import { resultSchema, type RequestData, type Result } from "./model";
 const reply = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("progress"), result: resultSchema }),
   z.object({ state: z.literal("done"), result: resultSchema }),
   z.object({ state: z.enum(["unsupported", "error"]), message: z.string() }),
 ]);
 export type Run =
   | z.infer<typeof reply>
-  | { state: "queued" | "running" | "cancelled" | "timeout" };
+  | { state: "queued" | "running" | "cancelled" | "timeout"; partial?: Result };
 export type Job = {
   id: string;
   cell: string;
@@ -23,6 +24,7 @@ const envelope = z.object({
 export class Queue {
   private waiting: Job[] = [];
   private active?: Job;
+  private partial?: Result;
   private worker?: Worker;
   private timer?: ReturnType<typeof setTimeout>;
   constructor(
@@ -49,6 +51,7 @@ export class Queue {
   clear() {
     this.waiting = [];
     this.active = undefined;
+    this.partial = undefined;
     clearTimeout(this.timer);
     this.worker?.terminate();
     this.worker = undefined;
@@ -56,7 +59,13 @@ export class Queue {
   private finish(state: Run) {
     const job = this.active;
     if (!job) return;
+    if (
+      (state.state === "cancelled" || state.state === "timeout") &&
+      this.partial
+    )
+      state = { ...state, partial: this.partial };
     this.active = undefined;
+    this.partial = undefined;
     clearTimeout(this.timer);
     if (["cancelled", "timeout", "error"].includes(state.state)) {
       this.worker?.terminate();
@@ -98,6 +107,11 @@ export class Queue {
         if (!r.success) {
           console.error(r.error);
           fail();
+          return;
+        }
+        if (r.data.state === "progress") {
+          this.partial = r.data.result;
+          this.notify(job, r.data);
           return;
         }
         this.finish(r.data);

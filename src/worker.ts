@@ -32,7 +32,18 @@ self.onmessage = async ({ data }: { data: Job }) => {
     runtime ??= start(data.root);
     const py = await runtime;
     py.globals.set("request_json", JSON.stringify(data.input));
-    const payload: unknown = JSON.parse(py.runPython("dispatch(request_json)"));
+    const checkpoint = (snapshot: string) =>
+      self.postMessage({
+        id,
+        cell,
+        rev,
+        payload: { state: "progress", result: JSON.parse(snapshot) },
+      });
+    py.globals.set("checkpoint", checkpoint);
+    const payload: unknown = JSON.parse(
+      py.runPython("dispatch(request_json, checkpoint)"),
+    );
+    py.globals.delete("checkpoint");
     self.postMessage({ id, cell, rev, payload });
   } catch (err) {
     console.error(err);
