@@ -72,3 +72,14 @@ test("회전행렬의 실수와 복소수 대각화 판정", async ({ page }) =>
   await run(c);
   await expect(c.locator("h3")).toHaveText("복소수 대각화 가능");
 });
+
+test("축소 QR과 우변의 최소제곱 잔차", async ({ page }) => {
+  const c = page.locator("article");
+  await c.locator(".source").fill("[1,0;1,1;1,2]");
+  await command(c, "decompose");
+  await c.getByLabel("분해", { exact: true }).selectOption("QR");
+  await c.getByLabel("우변 b").fill("[1;2;3]");
+  await run(c);
+  await expect(c.locator(".result")).toContainText("잔차 노름");
+  await expect(c.locator(".answer")).toHaveCount(4);
+});

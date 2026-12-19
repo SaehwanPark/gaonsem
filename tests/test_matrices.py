@@ -41,3 +41,15 @@ def test_eigen_multiplicities_and_orthogonal_diagonalization():
   symmetric = eigen_report(s.Matrix([[2, 1], [1, 2]]), [])
   assert [r["values"][0]["source"] for r in symmetric["rows"][1:3]] == ["1", "3"]
   assert "PᵀP=I" in "".join(symmetric["proof"])
+
+
+def test_pivot_and_reduced_qr():
+  from engine.decompose import decompose
+
+  lu = decompose(s.Matrix([[0, 1], [2, 3]]), [], {"factorization": "LU"})
+  assert lu["rows"][0]["values"][0]["source"] == "[0,1;1,0]"
+  assert "랭크 부족" in decompose(s.ones(2), [], {"factorization": "QR"})["title"]
+  b = {"op": "matrix", "value": "1", "args": [{"op": "num", "value": v} for v in "123"]}
+  qr = decompose(s.Matrix([[1, 0], [1, 1], [1, 2]]), [], {"factorization": "QR", "rhs": b})
+  assert qr["rows"][-2]["values"][0]["source"] == "[1;1]"
+  assert qr["rows"][-1]["values"][0]["source"] == "[0;0;0]"

@@ -18,6 +18,7 @@ from .core import (
   symbol,
   values,
 )
+from .decompose import decompose
 from .integrals import definite, multiple, primitive
 from .limits import limits
 from .matrices import basis_report, eigen_report, matrix_report
@@ -139,6 +140,8 @@ def calculate(data):
     return basis_report(f, guards)
   if op == "eigen":
     return eigen_report(f, guards)
+  if op == "decompose":
+    return decompose(f, guards, data["options"])
   if op == "integrate":
     return primitive(f, variables[0], guards)
   if op == "multiple":
