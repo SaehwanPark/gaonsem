@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.18.0 · 2026-12-19
+
+- [#66](https://github.com/SaehwanPark/gaonsem/pull/66) 영공간·열공간·행공간의 기저와 차원을 표시한다.
+
 ## 0.17.0 · 2026-12-19
 
 - [#65](https://github.com/SaehwanPark/gaonsem/pull/65) 행렬식·역행렬·기약 행 사다리꼴과 피벗별 랭크를 계산한다.
