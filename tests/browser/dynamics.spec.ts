@@ -45,3 +45,47 @@ test("도함수의 일반해와 초기·경계 조건", async ({ page }) => {
   await run(c);
   await expect(c.locator("h3")).toHaveText("조건 모순");
 });
+
+test("초기값 계산의 취소와 표본 상한, 저장한 경로 복원", async ({ page }) => {
+  const c = page.locator("article");
+  await command(c, "ivp");
+  await c.locator(".source").fill("y′=-y");
+  const samples = c.getByLabel("출력 구간 수");
+  await samples.fill("1000");
+  await c.locator(".execute .primary").click();
+  await c.getByText("취소", { exact: true }).click();
+  await expect(c.locator(".feedback")).toContainText("중단됨");
+  await samples.fill("1001");
+  await c.locator(".execute .primary").click();
+  await expect(c.locator(".feedback")).toContainText("1000");
+  await samples.fill("20");
+  await run(c);
+  expect(
+    (await c.locator(".series svg").boundingBox())?.height,
+  ).toBeGreaterThan(150);
+  const saved = page.waitForEvent("download");
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  const path = await (await saved).path();
+  await page.getByLabel("새 문서").click();
+  const requests: string[] = [];
+  page.on("worker", (w) => requests.push(w.url()));
+  await page.locator("input[type=file]").setInputFiles(path);
+  await expect(c.locator(".result")).toContainText("저장 당시");
+  await expect(c.getByLabel("표본 선택")).toHaveAttribute("max", "20");
+  await expect(c.locator(".series tbody")).toContainText("0.367879");
+  expect(requests).toHaveLength(0);
+  await page.getByRole("button", { name: "내보내기", exact: true }).click();
+  await expect(page.getByRole("dialog").locator("textarea")).toHaveValue(
+    /0\.367879/,
+  );
+});
+
+test("시간 경로와 상태 표본을 함께 선택한다", async ({ page }) => {
+  const c = page.locator("article");
+  await command(c, "ivp");
+  await c.locator(".source").fill("y′=-y");
+  await run(c);
+  await expect(c.locator(".series tbody")).toContainText("0.367879");
+  await c.getByLabel("표본 선택").press("Home");
+  await expect(c.locator(".series tbody td").last()).toHaveText("1");
+});

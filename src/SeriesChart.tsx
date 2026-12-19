@@ -1,0 +1,110 @@
+import { useState } from "react";
+import type { Chart } from "./model";
+
+const colors = [
+  "#126a59",
+  "#ba5423",
+  "#4055ad",
+  "#982668",
+  "#71811c",
+  "#887032",
+];
+const fmt = (n: number) => String(Number(n.toPrecision(8)));
+export function SeriesChart({ chart }: { chart: Chart }) {
+  const { labels, rows } = chart;
+  const [at, select] = useState(rows.length - 1);
+  const xs = rows.map((r) => r[0]),
+    ys = rows.flatMap((r) => r.slice(1));
+  const min = Math.min(...ys),
+    max = Math.max(...ys),
+    a = Math.min(...xs),
+    b = Math.max(...xs);
+  const x = (t: number) => 82 + (600 * (t - a)) / (b - a || 1);
+  const y = (v: number) =>
+    max === min ? 142 : 255 - (226 * (v - min)) / (max - min);
+  const current = rows[at];
+  return (
+    <section className="series">
+      <div className="line">
+        {labels.slice(1).map((label, i) => (
+          <b key={label} style={{ color: colors[i % colors.length] }}>
+            ━ {label}
+          </b>
+        ))}
+        <small>가로축 {labels[0]} · 근사</small>
+      </div>
+      <svg
+        viewBox="0 0 720 296"
+        role="img"
+        aria-label={labels.join(" · ") + " 경로"}
+        onPointerDown={(event) => {
+          const bounds = event.currentTarget.getBoundingClientRect();
+          const px = (720 * (event.clientX - bounds.left)) / bounds.width;
+          select(
+            xs.reduce(
+              (best, t, i) =>
+                Math.abs(x(t) - px) < Math.abs(x(xs[best]) - px) ? i : best,
+              0,
+            ),
+          );
+        }}
+      >
+        {[0, 0.25, 0.5, 0.75, 1].map((f) => (
+          <g key={f}>
+            <path stroke="#d7dfdc" d={"M82 " + (29 + 226 * f) + "h600"} />
+            <text x="75" y={34 + 226 * f} textAnchor="end">
+              {Number((max - f * (max - min)).toPrecision(4))}
+            </text>
+            <text x={82 + 600 * f} y="279" textAnchor="middle">
+              {Number((a + f * (b - a)).toPrecision(4))}
+            </text>
+          </g>
+        ))}
+        <path
+          stroke="#65736e"
+          strokeDasharray="4 4"
+          d={"M" + x(current[0]) + " 25v234"}
+        />
+        {labels.slice(1).map((label, i) => (
+          <g key={label} fill={colors[i % colors.length]}>
+            <polyline
+              fill="none"
+              stroke={colors[i % colors.length]}
+              strokeWidth="2"
+              points={rows.map((r) => x(r[0]) + "," + y(r[i + 1])).join(" ")}
+            />
+            {chart.discrete &&
+              rows.map((r) => (
+                <circle key={r[0]} cx={x(r[0])} cy={y(r[i + 1])} r="2" />
+              ))}
+            <circle cx={x(current[0])} cy={y(current[i + 1])} r="4" />
+          </g>
+        ))}
+      </svg>
+      <input
+        aria-label="표본 선택"
+        type="range"
+        min="0"
+        max={rows.length - 1}
+        value={at}
+        onChange={(e) => select(Number(e.target.value))}
+      />
+      <table>
+        <thead>
+          <tr>
+            {labels.map((l) => (
+              <th key={l}>{l}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            {current.map((v, i) => (
+              <td key={labels[i]}>{fmt(v)}</td>
+            ))}
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  );
+}

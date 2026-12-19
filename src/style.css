@@ -981,3 +981,21 @@ dialog p {
 .answer:has(.metrics) .conclusion {
   grid-column: 1/-1;
 }
+
+.series {
+  overflow-x: auto;
+  padding-block: 1rem;
+}
+.series svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-width: 460px;
+  font: 12px system-ui;
+  fill: currentColor;
+  cursor: crosshair;
+}
+.series input[type="range"] {
+  width: 100%;
+  accent-color: #126a59;
+}

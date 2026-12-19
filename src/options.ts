@@ -47,6 +47,14 @@ const optimize: Field[] = [
   },
 ];
 const fields: Record<string, Field[]> = {
+  ivp: [
+    { key: "time", label: "독립변수", initial: "t", raw: true },
+    { key: "states", label: "상태 순서", initial: "y", raw: true },
+    { key: "boundary", label: "초기 조건", initial: "y(0)=1", raw: true },
+    { key: "end", label: "종료 시각", initial: "1" },
+    { key: "tol", label: "허용 오차", initial: "10^(-9)" },
+    { key: "samples", label: "출력 구간 수", initial: "100" },
+  ],
   ode: [
     { key: "time", label: "독립변수", initial: "t", raw: true },
     { key: "states", label: "미지 함수", initial: "y", raw: true },
@@ -234,12 +242,13 @@ export function optionValues(op: string, options: Record<string, string>) {
 }
 
 export function dynamics(op: string, options: Record<string, string>) {
-  if (op !== "ode") return undefined;
+  if (op !== "ode" && op !== "ivp") return undefined;
   const time = (options.time ?? "t").trim();
   const states = (options.states ?? "y").split(",").map((v) => v.trim());
   if (
     !/^[a-zA-Z]$/.test(time) ||
-    states.length !== 1 ||
+    (op === "ode" ? states.length !== 1 : states.length > 6) ||
+    new Set(states).size !== states.length ||
     states.some((v) => v === time || !/^[a-zA-Z]$/.test(v))
   )
     throw new Diagnostic(

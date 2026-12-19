@@ -11,10 +11,11 @@ import {
   isCondition,
   display,
 } from "./parser";
-export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.28.0";
+export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.29.0";
 export const commands = {
   exact: "정확히 계산",
   ode: "상미분방정식",
+  ivp: "초기값 수치해",
   root: "수치 근 찾기",
   inequality: "부등식 풀이",
   svd: "특이값·의사역행렬",
@@ -105,6 +106,14 @@ const graph = z.strictObject({
   points: z.array(z.tuple([finite, finite, finite.nullable()])),
   uncertain: z.boolean(),
 });
+const chart = z
+  .strictObject({
+    labels: z.array(str).min(2).max(32),
+    rows: z.array(z.array(finite).max(32)).min(1).max(2001),
+    discrete: z.boolean().optional(),
+  })
+  .refine((c) => c.rows.every((r) => r.length === c.labels.length));
+export type Chart = z.infer<typeof chart>;
 export const resultSchema = z.strictObject({
   kind: z.enum(["expression", "solution", "numeric", "plot", "optimization"]),
   title: str,
@@ -112,6 +121,7 @@ export const resultSchema = z.strictObject({
   explore: row.optional(),
   proof: z.array(str),
   graph: graph.optional(),
+  chart: chart.optional(),
 });
 const snapshot = z.strictObject({
   id,
@@ -632,7 +642,12 @@ export function prepare(c: Cell) {
   } else if (s.op === "complex") bad("복소수 범위를 선택하세요.", "system");
   const context = dynamics(s.op, s.options);
   const boundary = context
-    ? splitList(s.options.boundary ?? "", "boundary", false, context)
+    ? splitList(
+        s.options.boundary ?? (s.op === "ivp" ? "y(0)=1" : ""),
+        "boundary",
+        false,
+        context,
+      )
     : [];
   if (context) {
     if (es.length !== context.states.length || !es.every((e) => e.op === "="))

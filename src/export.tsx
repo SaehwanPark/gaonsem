@@ -128,6 +128,17 @@ export function markdown(
       );
     }
   }
+  const chart = c.snapshot?.result.chart;
+  if (chart && all) {
+    const line = (r: (string | number)[]) => "| " + r.join(" | ") + " |";
+    out.push(
+      [
+        line(chart.labels),
+        line(chart.labels.map(() => "---")),
+        ...chart.rows.map(line),
+      ].join("\n"),
+    );
+  }
   for (const r of rows) {
     if (r.label && r.label !== c.snapshot?.result.title) out.push(r.label);
     if (formula(r)) out.push("$$\n" + formula(r) + "\n$$");

@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.29.0 · 2026-12-19
+
+- [#77](https://github.com/SaehwanPark/gaonsem/pull/77) 연립 초기값 문제에서 적응형 시간 적분과 상태 그래프·표를 연결한다.
+
 ## 0.28.0 · 2026-12-19
 
 - [#76](https://github.com/SaehwanPark/gaonsem/pull/76) 선언한 미지 함수와 도함수로 상미분방정식의 일반해와 초기·경계 조건을 검산한다.
