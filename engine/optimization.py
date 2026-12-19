@@ -1,6 +1,7 @@
 import sympy as s
 
 from .core import Reader, Unsupported, checked, substitute
+from .demand import demand
 from .extrema import extrema, infeasible, undecided
 from .multi import multivariate
 from .plot import graph
@@ -27,6 +28,10 @@ def optimize(data, ctx, f, variables, guards):
   if s.false in tests:
     return infeasible(["항상 거짓인 제약입니다."])
   if len(variables) > 1:
+    if not minimum:
+      utility = demand(f, variables, tests)
+      if utility is not None:
+        return utility
     return multivariate(f, variables, tests, minimum)
   x = variables[0]
   res = extrema(f, x, tests, minimum)

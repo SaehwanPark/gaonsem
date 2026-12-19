@@ -69,3 +69,17 @@ def test_ridge():
   r = concrete(s.Matrix([[1, 1], [2, 2]]), target, w, s.S.Zero, [], [], False)
   assert "여러" in r["label"]
   assert r["details"][-1]["source"] == "0"
+
+
+def test_positive_budget_utility_and_multiplier():
+  from engine.demand import demand
+
+  a, p, q, m = map(symbol, "apqm")
+  tests = [p > 0, q > 0, m > 0, a > 0, a < 1, x > 0, y > 0, p * x + q * y <= m]
+  for f in (a * s.log(x) + (1 - a) * s.log(y), x**a * y ** (1 - a)):
+    answer = demand(f, [x, y], tests)
+    assert answer["rows"][0]["status"] == "optimal"
+    assert len(answer["rows"][0]["values"]) == 4
+    assert demand(f, [x, y], tests[1:])["rows"][0]["status"] == "undecided"
+  r = demand(s.log(x) + s.log(y), [x, y], [x > 0, y > 0, s.Eq(x + 2 * y, 12)])
+  assert [v["source"] for v in r["rows"][0]["values"][:2]] == ["6", "3"]

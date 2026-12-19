@@ -88,3 +88,26 @@ test("릿지의 순위 부족 분기와 계수 대입, 예측 및 잔차", async
     "10",
   );
 });
+
+async function consumer(c: Locator) {
+  await c.locator(".source").fill("a ln(x)+(1-a)ln(y)");
+  await c.locator(".controls .command>button").click();
+  await c.getByLabel("연산 검색").fill("/maximize");
+  await c.getByLabel("연산 검색").press("Enter");
+  await c.getByLabel("제약", { exact: true }).fill("p x+q y<=m");
+  await c.getByText("가정", { exact: true }).click();
+  await c.locator('[data-field="assume"]').fill("p>0,q>0,m>0,0<a<1");
+  for (const name of ["x", "y"]) await c.getByLabel("변수 " + name).click();
+  await run(c);
+}
+test("양의 가격과 로그 효용의 수요 및 예산 승수", async ({ page }) => {
+  const c = page.locator("article");
+  await consumer(c);
+  await expect(c.locator(".conclusion .math")).toHaveAttribute(
+    "data-tex",
+    /lambda=.*frac\{1\}\{m\}/,
+  );
+  await c.locator('[data-field="assume"]').fill("q>0,m>0,0<a<1");
+  await run(c);
+  await expect(c.locator("h3")).toContainText("미판정");
+});
