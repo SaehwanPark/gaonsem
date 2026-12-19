@@ -64,12 +64,13 @@ def source(x):
     return "(" + "*".join(map(source, x.args)) + ")"
   if isinstance(x, (s.Add, s.Mul)):
     return "(" + ("+" if x.is_Add else "*").join(map(source, x.args)) + ")"
-  if isinstance(x, s.Pow):
+  if isinstance(x, (s.Pow, OddPower)):
     base, expo = x.args
     if expo.is_Integer:
       return "(" + source(base) + ")^(" + str(expo) + ")"
     if expo.is_Rational and expo.q == 2:
       return "sqrt(" + source(base) + ")^(" + str(expo.p) + ")"
+    return "(" + source(base) + ")^(" + source(expo) + ")"
   for fn, name in [
     (s.sin, "sin"),
     (s.cos, "cos"),
@@ -141,9 +142,29 @@ def normalized(test):
   return test
 
 
+class OddPower(s.Function):
+  """Real rational power with odd denominator, including after substitution."""
+
+  @classmethod
+  def eval(cls, base, exponent):
+    if exponent.is_Integer or base.is_nonnegative:
+      return base**exponent
+    if base.is_negative:
+      return (-1) ** int(exponent.p % 2) * (-base) ** exponent
+
+  def fdiff(self, argindex=1):
+    base, exponent = self.args
+    return exponent * OddPower(base, exponent - 1)
+
+  def _latex(self, printer):
+    base, exponent = self.args
+    return r"\left(" + printer._print(base) + r"\right)^{" + printer._print(exponent) + "}"
+
+
 class Reader:
   def __init__(self, table=None):
     self.guards = []
+    self.notes = []
     self.table = table or {}
 
   def guard(self, test, origin="domain"):
@@ -205,10 +226,21 @@ class Reader:
       self.guard(s.Ne(b, 0))
       return a / b
     if op == "^":
-      if b < 0:
-        self.guard(s.Ne(a, 0))
-      if b.is_Integer and abs(b) > 1000000:
-        raise Unsupported("지수의 절댓값을 100만 이하로 줄이세요.")
+      if b.is_Rational:
+        if abs(b.p) > 1000000 or b.q > 1000000:
+          raise Unsupported("지수의 분자와 분모를 100만 이하로 줄이세요.")
+        if b.is_negative:
+          self.guard(s.Ne(a, 0))
+        if b.is_zero:
+          self.notes.append("다항식의 빈 곱 규약으로 0⁰을 포함한 0제곱을 1로 둡니다.")
+        if b.q % 2 == 0:
+          self.guard(s.Ge(a, 0))
+        elif b.q != 1:
+          self.notes.append("약분한 지수의 분모가 홀수이므로 실수 근을 사용합니다.")
+          return OddPower(a, b)
+      else:
+        self.guard(s.Gt(a, 0), "branch")
+        self.notes.append("일반 지수는 양수 밑에서 exp(지수 × ln(밑))로 계산합니다.")
       return a**b
     rel = {"=": s.Eq, "!=": s.Ne, "<": s.Lt, ">": s.Gt, "<=": s.Le, ">=": s.Ge}
     if op in rel:

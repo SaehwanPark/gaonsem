@@ -86,6 +86,7 @@ def calculate(data):
   if isinstance(checks, dict):
     return checks
   guards, proof = checks
+  proof.extend(reader.notes)
   # Substitution right-hand sides live in the original environment.
   extra = checked(right.guards, {})
   if isinstance(extra, dict):

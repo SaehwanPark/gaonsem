@@ -3,6 +3,7 @@
 import sympy as s
 
 from .core import (
+  OddPower,
   Reader,
   Unsupported,
   checked,
@@ -140,6 +141,11 @@ def derivative_guards(answer, variables, guards, proof):
       proof.append(
         "미분 공식의 충분조건만 표시했습니다. 정의역 경계에서의 미분 가능성은 미확인입니다."
       )
+  for term in answer.atoms(OddPower):
+    base, exponent = term.args
+    if exponent.is_negative:
+      bounds.append(("branch", s.Ne(base, 0)))
+      proof.append("음의 지수가 생긴 미분식에서 밑이 0인 점은 별도 확인이 필요합니다.")
   for entry in answer if isinstance(answer, s.MatrixBase) else [answer]:
     denominator = s.denom(s.together(entry))
     for factor in s.Mul.make_args(denominator):
