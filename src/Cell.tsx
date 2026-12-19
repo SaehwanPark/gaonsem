@@ -483,7 +483,7 @@ export function NotebookCell({
                 ))}
               </div>
             )}
-            {parameters(s.op).map((f) => {
+            {parameters(s.op, s.options).map((f) => {
               const props = {
                 "data-field": f.key,
                 id: c.id + "-" + f.key,
