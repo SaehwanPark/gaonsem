@@ -40,3 +40,13 @@ def test_adaptive_output_and_blowup():
   assert abs(circle[-1][1] - 1) + abs(circle[-1][2]) < 1e-5
   assert max(abs(a * a + b * b - 1) for _, a, b in circle) < 1e-5
   assert path([y * y], [y], [1], s.Integer(2))[-1][0] < 1
+
+
+def test_continuous_spectrum_requires_real_parts():
+  import sympy as s
+
+  from engine.phase import classify
+
+  assert "점근 안정" in classify(s.diag(-1, -2))[0]
+  assert "안장점" in classify(s.diag(1, -1))[0]
+  assert "미확인" in classify(s.Matrix([[0, 1], [-1, 0]]))[0]

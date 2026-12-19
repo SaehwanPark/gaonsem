@@ -11,11 +11,12 @@ import {
   isCondition,
   display,
 } from "./parser";
-export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.29.0";
+export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.30.0";
 export const commands = {
   exact: "정확히 계산",
   ode: "상미분방정식",
   ivp: "초기값 수치해",
+  phase: "평형점·위상도",
   root: "수치 근 찾기",
   inequality: "부등식 풀이",
   svd: "특이값·의사역행렬",
@@ -114,6 +115,19 @@ const chart = z
   })
   .refine((c) => c.rows.every((r) => r.length === c.labels.length));
 export type Chart = z.infer<typeof chart>;
+const quad = z.tuple([finite, finite, finite, finite]);
+const plane = z.strictObject({
+  axes: z.tuple([str, str]),
+  range: quad.refine(([a, b, c, d]) => a < b && c < d),
+  arrows: z.array(quad).max(1000),
+  points: z.array(pair).max(200),
+  curves: z
+    .array(
+      z.strictObject({ label: str, points: z.array(pair).min(1).max(5000) }),
+    )
+    .max(100),
+});
+export type Plane = z.infer<typeof plane>;
 export const resultSchema = z.strictObject({
   kind: z.enum(["expression", "solution", "numeric", "plot", "optimization"]),
   title: str,
@@ -122,6 +136,7 @@ export const resultSchema = z.strictObject({
   proof: z.array(str),
   graph: graph.optional(),
   chart: chart.optional(),
+  plane: plane.optional(),
 });
 const snapshot = z.strictObject({
   id,
@@ -641,14 +656,15 @@ export function prepare(c: Cell) {
       );
   } else if (s.op === "complex") bad("복소수 범위를 선택하세요.", "system");
   const context = dynamics(s.op, s.options);
-  const boundary = context
-    ? splitList(
-        s.options.boundary ?? (s.op === "ivp" ? "y(0)=1" : ""),
-        "boundary",
-        false,
-        context,
-      )
-    : [];
+  const boundary =
+    context && s.op !== "phase"
+      ? splitList(
+          s.options.boundary ?? (s.op === "ivp" ? "y(0)=1" : ""),
+          "boundary",
+          false,
+          context,
+        )
+      : [];
   if (context) {
     if (es.length !== context.states.length || !es.every((e) => e.op === "="))
       bad("함수마다 도함수가 있는 등식을 입력하세요.", "source");

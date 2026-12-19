@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.30.0 · 2026-12-19
+
+- [#78](https://github.com/SaehwanPark/gaonsem/pull/78) 2차원 자율계의 평형점 검산, 선형화와 위상도를 표시한다.
+
 ## 0.29.0 · 2026-12-19
 
 - [#77](https://github.com/SaehwanPark/gaonsem/pull/77) 연립 초기값 문제에서 적응형 시간 적분과 상태 그래프·표를 연결한다.
