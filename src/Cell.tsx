@@ -123,6 +123,7 @@ export function NotebookCell({
     "diff",
     "integrate",
     "definite",
+    "taylor",
     "limit",
     "solve",
     "plot",

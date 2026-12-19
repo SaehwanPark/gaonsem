@@ -83,3 +83,16 @@ test("삼각형과 정육면체 반복 적분", async ({ page }) => {
     "\\frac{3}{2}",
   );
 });
+
+test("테일러 근사는 다항식만 근사로 이어 쓴다", async ({ page }) => {
+  const c = page.locator("article").first();
+  await c.locator(".source").fill("ln(1+x)");
+  await command(c, "taylor");
+  await run(c);
+  await expect(c.locator(".conclusion .math")).toHaveAttribute(
+    "data-tex",
+    /x\^\{4\}/,
+  );
+  await c.getByText("대입", { exact: true }).click();
+  await expect(page.locator("article").last()).toContainText("근사 입력");
+});

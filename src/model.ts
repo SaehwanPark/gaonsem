@@ -22,6 +22,7 @@ export const commands = {
   integrate: "부정적분",
   definite: "정적분",
   multiple: "반복 적분",
+  taylor: "테일러 전개",
   limit: "극한",
   gradient: "그래디언트",
   jacobian: "야코비안",
@@ -61,6 +62,7 @@ const row = z.strictObject({
     "limit",
     "undecided",
   ]),
+  truncated: z.boolean().optional(),
   approximate: z
     .strictObject({
       decimal: str,
@@ -406,7 +408,7 @@ export function follow(
   }
   c.inherited = row.conditions;
   c.related = row.details;
-  c.approx = parent.approx || approx;
+  c.approx = parent.approx || approx || !!row.truncated;
   if (!approx && parent.snapshot)
     c.ref = {
       cell: parent.id,
@@ -546,6 +548,7 @@ export function prepare(c: Cell) {
     "diff",
     "integrate",
     "definite",
+    "taylor",
     "limit",
     "solve",
     "plot",
@@ -566,7 +569,9 @@ export function prepare(c: Cell) {
   if (required && (!vars.length || vars.some((v) => !all.includes(v))))
     bad(s.op === "solve" ? "풀 변수를 선택하세요." : "변수를 선택하세요.");
   if (
-    ["diff", "plot", "integrate", "definite", "limit"].includes(s.op) &&
+    ["diff", "plot", "integrate", "definite", "taylor", "limit"].includes(
+      s.op,
+    ) &&
     vars.length !== 1
   )
     bad("변수 한 개를 선택하세요.");
