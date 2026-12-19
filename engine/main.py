@@ -18,7 +18,7 @@ from .core import (
   symbol,
   values,
 )
-from .decompose import decompose
+from .decompose import decompose, svd_report
 from .integrals import definite, multiple, primitive
 from .limits import limits
 from .matrices import basis_report, eigen_report, matrix_report
@@ -142,6 +142,8 @@ def calculate(data):
     return eigen_report(f, guards)
   if op == "decompose":
     return decompose(f, guards, data["options"])
+  if op == "svd":
+    return svd_report(f, guards, data["options"])
   if op == "integrate":
     return primitive(f, variables[0], guards)
   if op == "multiple":

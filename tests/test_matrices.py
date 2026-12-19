@@ -53,3 +53,18 @@ def test_pivot_and_reduced_qr():
   qr = decompose(s.Matrix([[1, 0], [1, 1], [1, 2]]), [], {"factorization": "QR", "rhs": b})
   assert qr["rows"][-2]["values"][0]["source"] == "[1;1]"
   assert qr["rows"][-1]["values"][0]["source"] == "[0;0;0]"
+
+
+def test_svd_threshold_and_minimum_norm():
+  from engine.decompose import svd_report
+
+  def svd(a, t="0.000000000001", b=None):
+    return svd_report(a, [], {"cutoff": {"op": "num", "value": t}, **({"rhs": b} if b else {})})
+
+  assert svd(s.diag(3, 2))["rows"][1]["answer"] == "1.5"
+  b = {"op": "matrix", "value": "1", "args": [{"op": "num", "value": "2"}] * 2}
+  result = svd(s.ones(2), b=b)
+  assert result["rows"][-2]["values"][0]["source"] == "[1.0;1.0]"
+  a = s.diag(1, s.Rational(1, 10**10))
+  assert svd(a)["title"].endswith("2")
+  assert svd(a, "0.00000001")["title"].endswith("1")

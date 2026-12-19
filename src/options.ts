@@ -18,6 +18,7 @@ const rhs: Field = {
   matrix: true,
 };
 const fields: Record<string, Field[]> = {
+  svd: [{ key: "cutoff", label: "상대 절단 기준", initial: "10^(-12)" }, rhs],
   decompose: [
     {
       key: "factorization",
