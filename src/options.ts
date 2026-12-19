@@ -47,6 +47,21 @@ const optimize: Field[] = [
   },
 ];
 const fields: Record<string, Field[]> = {
+  dft: [
+    { key: "rate", label: "표본률 (Hz)", initial: "8" },
+    {
+      key: "signal",
+      label: "신호 열 번호 (기본 마지막)",
+      initial: "",
+      optional: true,
+    },
+    {
+      key: "clock",
+      label: "시간 열 번호 (두 열이면 기본 1)",
+      initial: "",
+      optional: true,
+    },
+  ],
   fourier: [
     {
       key: "analysis",

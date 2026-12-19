@@ -65,6 +65,11 @@ function Next({
       {r.values.length > 1 && (
         <MathText text={(v.label ? v.label + "=" : "") + v.latex} />
       )}
+      {r.sample && r.sample.columns.length <= 2 && (
+        <button type="button" onClick={() => follow(r, v, "dft")}>
+          스펙트럼
+        </button>
+      )}
       {r.sample && r.sample.columns.length === 1 && (
         <button type="button" onClick={() => follow(r, v, "mle")}>
           최대우도

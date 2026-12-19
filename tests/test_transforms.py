@@ -109,3 +109,49 @@ def test_fourier_coefficients_and_both_inverse_branches():
     2 * s.pi * s.exp(-s.Abs(w))
   )
   assert "분포" in angular(s.cos(t), t, w)["title"]
+
+
+def test_dft_limits_and_readable_column_names():
+  import pytest
+
+  from engine.core import Unsupported
+  from engine.dft import spectrum
+
+  signal = s.Matrix([(-1) ** k for k in range(200)])
+  out = spectrum(signal, [], None, {"rate": num(8)})
+  bins = out["report"]["rows"]
+  assert len(bins) == 101 and bins[-1][:2] == ["4", "1"]
+  assert "신호 열 1 ·" in out["proof"][1]
+  with pytest.raises(Unsupported, match="200행"):
+    spectrum(s.ones(201, 1), [], None, {"rate": num(8)})
+  with pytest.raises(Unsupported, match="표본률"):
+    spectrum(signal, [], None, {"rate": num("0.0000000000009999999999999999999999")})
+
+
+def test_one_sided_dft_preserves_dc_nyquist_and_inverse():
+  import math
+
+  import pytest
+
+  from engine.core import Unsupported
+  from engine.dft import analyze, spectrum
+
+  bins, error, _ = analyze([math.cos(2 * math.pi * k / 8) for k in range(8)], 8)
+  assert abs(bins[1][1] - 1) < 1e-13 and bins[1][0] == 1 and error < 1e-13
+  assert bins[0][2] is None
+  weak = analyze([1.0 + 2e-13, 1.0 - 2e-13], 8)[0][1]
+  assert 1e-13 < weak[1] < 3e-13 and weak[2] is None
+  sample = {"columns": ["y"], "used": [1, 3, 4], "excluded": [2]}
+  with pytest.raises(Unsupported, match="결측"):
+    spectrum(s.Matrix([1, 2, 3]), [], sample, {"rate": num(8)})
+  with pytest.raises(Unsupported, match="너무 작아"):
+    spectrum(s.Matrix([1, s.Rational(1, 10**500)]), [], None, {"rate": num(8)})
+  assert analyze([1] * 8, 8)[0][0][1] == 1
+  assert analyze([(-1) ** k for k in range(8)], 8)[0][-1][1] == 1
+  assert analyze([math.cos(2 * math.pi * 3 * k / 7) for k in range(7)], 7)[0][-1][
+    1
+  ] == pytest.approx(1)
+  with pytest.raises(Unsupported, match="시간 간격"):
+    spectrum(s.Matrix([[0, 1], [1, 1], [3, 2]]), [], None, {"rate": num(1)})
+  with pytest.raises(Unsupported, match="표본률"):
+    spectrum(s.Matrix([1, 2]), [], None, {"rate": num(0)})
