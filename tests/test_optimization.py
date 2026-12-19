@@ -83,3 +83,13 @@ def test_positive_budget_utility_and_multiplier():
     assert demand(f, [x, y], tests[1:])["rows"][0]["status"] == "undecided"
   r = demand(s.log(x) + s.log(y), [x, y], [x > 0, y > 0, s.Eq(x + 2 * y, 12)])
   assert [v["source"] for v in r["rows"][0]["values"][:2]] == ["6", "3"]
+
+
+def test_statics_respects_zero_and_envelope():
+  from engine.demand import statics
+
+  a, p, m = map(symbol, "apm")
+  f = a * m / p
+  assert statics(f, p, [], [])["rows"][1]["answer"] == "-1"
+  assert statics(f, m, [], [])["rows"][0]["answer"] == s.latex(a / p)
+  assert statics(s.S.Zero, m, [], [])["rows"][1]["status"] == "undefined"

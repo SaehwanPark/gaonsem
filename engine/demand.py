@@ -92,8 +92,51 @@ def demand(f, xs, tests):
         [("assumption", t) for t in params],
         choices,
         status="optimal",
+        details=values(("예산 승수", multiplier)),
       )
     ],
     proof,
     "optimization",
   )
+
+
+def statics(f, x, guards, related):
+  from .calculus import derivative_guards
+  from .core import Reader, Unsupported
+
+  if f.is_Matrix:
+    raise Unsupported("비교할 스칼라 값을 선택하세요.")
+  proof = ["활성 제약과 가정이 유지되는 분기에서 다른 매개변수를 고정했습니다."]
+  derivative = s.factor(s.diff(f, x))
+  if derivative.has(s.Derivative, s.DiracDelta, s.sign):
+    return undecided(["미분 경계를 확인하세요."])
+  tests = derivative_guards(derivative, [x], guards, proof)
+  rows = [row(latex(derivative), str(x) + " 편미분", tests, values(("", derivative)))]
+  if f.is_zero:
+    rows.append(row("", "기준값이 0이어서 탄력성 정의 불가", tests, status="undefined"))
+  else:
+    proof.append(
+      "탄력성은 편미분에 매개변수를 곱하고 원래 값으로 나눕니다. 원래 값이 0인 점은 제외합니다."
+    )
+    elastic = s.simplify(x * derivative / f)
+    rows.append(
+      row(
+        latex(elastic),
+        str(x) + " 탄력성",
+        [*tests, ("domain", s.Ne(f, 0))],
+        values(("", elastic)),
+      )
+    )
+  for item in related:
+    if item["label"] == "예산 승수":
+      multiplier = Reader().read(item["expr"])
+      diff = s.simplify(derivative - multiplier)
+      rows.append(
+        row(
+          latex(diff),
+          "편미분 − 예산 승수" + (" · 일치" if diff == 0 else ""),
+          tests,
+          values(("", diff)),
+        )
+      )
+  return result("비교정태", rows, proof)

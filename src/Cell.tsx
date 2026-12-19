@@ -125,6 +125,7 @@ export function NotebookCell({
     "definite",
     "taylor",
     "sum",
+    "statics",
     "limit",
     "inequality",
     "root",

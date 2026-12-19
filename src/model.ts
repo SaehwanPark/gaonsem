@@ -32,6 +32,7 @@ export const commands = {
   multiple: "반복 적분",
   taylor: "테일러 전개",
   sum: "합과 급수",
+  statics: "비교정태·탄력성",
   limit: "극한",
   gradient: "그래디언트",
   jacobian: "야코비안",
@@ -583,6 +584,7 @@ export function prepare(c: Cell) {
     "definite",
     "taylor",
     "sum",
+    "statics",
     "limit",
     "inequality",
     "root",
@@ -639,6 +641,7 @@ export function prepare(c: Cell) {
       "definite",
       "taylor",
       "sum",
+      "statics",
       "limit",
     ].includes(s.op) &&
     vars.length !== 1
@@ -691,7 +694,7 @@ export function prepare(c: Cell) {
     es,
     tests,
     related:
-      s.op === "substitute"
+      s.op === "substitute" || s.op === "statics"
         ? (c.related ?? []).map((v) => ({
             label: v.label,
             expr: parse(v.source),
