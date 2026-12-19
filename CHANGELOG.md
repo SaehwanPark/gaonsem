@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.44.0 · 2026-12-19
+
+- [#92](https://github.com/SaehwanPark/gaonsem/pull/92) 고정 경계의 1차원 열방정식을 시간 슬라이더와 시공간 열지도로 탐색합니다.
+
 ## 0.43.0 · 2026-12-19
 
 - [#91](https://github.com/SaehwanPark/gaonsem/pull/91) 전달함수와 상태공간의 극점·안정성, 단위 계단 응답과 보드 선도를 표시합니다.
