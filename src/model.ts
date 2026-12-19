@@ -20,6 +20,7 @@ export const commands = {
   substitute: "대입",
   diff: "미분",
   integrate: "부정적분",
+  definite: "정적분",
   limit: "극한",
   gradient: "그래디언트",
   jacobian: "야코비안",
@@ -543,6 +544,7 @@ export function prepare(c: Cell) {
   const required = [
     "diff",
     "integrate",
+    "definite",
     "limit",
     "solve",
     "plot",
@@ -563,7 +565,7 @@ export function prepare(c: Cell) {
   if (required && (!vars.length || vars.some((v) => !all.includes(v))))
     bad(s.op === "solve" ? "풀 변수를 선택하세요." : "변수를 선택하세요.");
   if (
-    ["diff", "plot", "integrate", "limit"].includes(s.op) &&
+    ["diff", "plot", "integrate", "definite", "limit"].includes(s.op) &&
     vars.length !== 1
   )
     bad("변수 한 개를 선택하세요.");
