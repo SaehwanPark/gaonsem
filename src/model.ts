@@ -1,3 +1,4 @@
+import { dataResult } from "./dataset";
 import { dynamics, optionValues } from "./options";
 import { conflict } from "./assumptions";
 import { shapes, declaration } from "./shapes";
@@ -14,6 +15,7 @@ import {
 export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.32.0";
 export const commands = {
   exact: "정확히 계산",
+  data: "CSV·표 자료",
   bellman: "벨만 가치·정책",
   recurrence: "차분방정식",
   ode: "상미분방정식",
@@ -57,7 +59,13 @@ const condition = z.strictObject({
   source: str,
 });
 const value = z.strictObject({ id, label: str, latex: str, source: str });
+const sample = z.strictObject({
+  columns: z.array(z.string().min(1).max(80)).min(1).max(20),
+  used: z.array(z.number().int().positive().max(200)).max(200),
+  excluded: z.array(z.number().int().positive().max(200)).max(200),
+});
 const row = z.strictObject({
+  sample: sample.optional(),
   id,
   answer: str,
   label: str,
@@ -175,6 +183,7 @@ const cellSchema = z.strictObject({
   settings,
   inherited: z.array(condition),
   related: z.array(value).optional(),
+  sample: sample.optional(),
   ref: ref.optional(),
   missing: z.boolean().optional(),
   snapshot: snapshot.optional(),
@@ -376,6 +385,7 @@ function sameDetails(row: Row, c: Cell) {
     !Object.entries(row.region).every(([k, v]) => c.settings.options[k] === v)
   )
     return false;
+  if (JSON.stringify(row.sample) !== JSON.stringify(c.sample)) return false;
   const a = row.details ?? [],
     b = c.related ?? [];
   return (
@@ -465,7 +475,12 @@ export function follow(
   }
   c.inherited = row.conditions;
   c.related = row.details;
-  c.approx = parent.approx || approx || !!row.truncated;
+  c.sample = row.sample;
+  c.approx =
+    parent.approx ||
+    approx ||
+    !!row.truncated ||
+    (!!row.sample && op !== "exact");
   if (!approx && parent.snapshot)
     c.ref = {
       cell: parent.id,
@@ -515,6 +530,7 @@ function splitList(
   return list;
 }
 export function expressions(c: Cell) {
+  if (c.settings.op === "data") return [];
   const es = splitList(
     c.source,
     "source",
@@ -682,7 +698,7 @@ export function prepare(c: Cell) {
   } else if (s.op === "solve") {
     if (!es.every((e) => e.op === "="))
       bad("방정식마다 등호를 넣으세요.", "source");
-  } else if (es.some(isCondition) || es.length !== 1)
+  } else if (s.op !== "data" && (es.some(isCondition) || es.length !== 1))
     bad("식 하나를 입력하거나 방정식 풀기를 선택하세요.", "source");
   if (required && (!vars.length || vars.some((v) => !all.includes(v))))
     bad(s.op === "solve" ? "풀 변수를 선택하세요." : "변수를 선택하세요.");
@@ -745,6 +761,9 @@ export function prepare(c: Cell) {
     bad("미분 차수는 1부터 50까지입니다.", "order");
   return {
     es,
+    tableResult:
+      s.op === "data" ? dataResult(c.source, s.options.columns) : undefined,
+    sample: c.sample,
     tests,
     related:
       s.op === "substitute" || s.op === "statics"

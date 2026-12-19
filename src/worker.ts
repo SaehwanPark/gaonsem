@@ -20,6 +20,15 @@ let runtime: ReturnType<typeof start> | undefined;
 self.onmessage = async ({ data }: { data: Job }) => {
   const { id, cell, rev } = data;
   try {
+    if (data.input.tableResult) {
+      self.postMessage({
+        id,
+        cell,
+        rev,
+        payload: { state: "done", result: data.input.tableResult },
+      });
+      return;
+    }
     runtime ??= start(data.root);
     const py = await runtime;
     py.globals.set("request_json", JSON.stringify(data.input));

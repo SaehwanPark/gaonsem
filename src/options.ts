@@ -116,6 +116,15 @@ const fields: Record<string, Field[]> = {
     { key: "tol", label: "허용 오차", initial: "10^(-9)" },
     { key: "samples", label: "출력 구간 수", initial: "100" },
   ],
+  data: [
+    {
+      key: "dataName",
+      label: "표 이름 (선택)",
+      initial: "",
+      raw: true,
+      optional: true,
+    },
+  ],
   ode: [
     { key: "time", label: "독립변수", initial: "t", raw: true },
     { key: "states", label: "미지 함수", initial: "y", raw: true },
@@ -231,6 +240,7 @@ export const parameters = (op: string, options: Record<string, string>) =>
   );
 export const optionSummary = (op: string, options: Record<string, string>) =>
   parameters(op, options)
+    .filter((f) => !f.optional || (options[f.key] ?? f.initial).trim())
     .map((f) => f.label + " " + (options[f.key] ?? f.initial))
     .join(" · ");
 export function optionValues(op: string, options: Record<string, string>) {

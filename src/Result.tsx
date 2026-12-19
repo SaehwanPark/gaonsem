@@ -65,6 +65,11 @@ function Next({
       {r.values.length > 1 && (
         <MathText text={(v.label ? v.label + "=" : "") + v.latex} />
       )}
+      {r.sample && (
+        <button type="button" onClick={() => follow(r, v, "exact")}>
+          상수 행렬로 변환
+        </button>
+      )}
       {r.truncated && (
         <button type="button" onClick={() => follow(r, v, "exact")}>
           근삿값 사용
@@ -104,6 +109,9 @@ export function ResultView({
       <div className="bar">
         <h3>
           {result.rows.length > 1 ? <GitBranch /> : <CheckCircle2 />}
+          {c.settings.op === "data" &&
+            c.settings.options.dataName?.trim() &&
+            c.settings.options.dataName.trim() + " · "}
           {result.title}
         </h3>
         {stale ? (

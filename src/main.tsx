@@ -226,7 +226,10 @@ function App() {
                     <div>
                       {c.kind === "text"
                         ? c.source || "설명"
-                        : commands[c.settings.op]}
+                        : c.settings.op === "data" &&
+                            c.settings.options.dataName?.trim()
+                          ? c.settings.options.dataName.trim()
+                          : commands[c.settings.op]}
                     </div>
                     {c.snapshot && (
                       <i className={c.snapshot.stale ? "outdated" : ""} />

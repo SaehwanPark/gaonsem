@@ -67,7 +67,21 @@ export function markdown(
   ]
     .filter(Boolean)
     .join(" · ");
-  const out = [(f ? "원식 $" + f + "$" : "원문 " + c.source) + " · " + meta];
+  const raw =
+    c.settings.op === "data"
+      ? "자료\n\n" + c.source.replace(/^(.*)$/gm, "    $1") + "\n\n"
+      : "원문 " + c.source;
+  const out = [(f ? "원식 $" + f + "$" : raw) + " · " + meta];
+  if (c.sample)
+    out.push(
+      "열 " +
+        c.sample.columns.join(", ") +
+        " · 사용 행 " +
+        c.sample.used.join(", ") +
+        (c.sample.excluded.length
+          ? " · 제외 행 " + c.sample.excluded.join(", ")
+          : ""),
+    );
   for (const [k, d] of Object.entries(c.settings.table)) {
     out.push(
       "$" +
