@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.32.0 · 2026-12-19
+
+- [#80](https://github.com/SaehwanPark/gaonsem/pull/80) 유한기간 후진귀납과 할인 무한기간 가치반복에서 상태별 가치와 행동 정책을 보여 줍니다.
+
 ## 0.31.0 · 2026-12-19
 
 - [#79](https://github.com/SaehwanPark/gaonsem/pull/79) 스칼라와 선형 벡터 점화식에서 정상상태 후보와 이산 경로를 계산합니다.
