@@ -1,0 +1,53 @@
+import { test, expect, type Locator } from "@playwright/test";
+import type { Op } from "../../src/model";
+async function command(c: Locator, op: Op) {
+  await c.locator(".controls .command>button").click();
+  await c.getByLabel("연산 검색").fill("/" + op);
+  await c.getByLabel("연산 검색").press("Enter");
+}
+async function run(c: Locator) {
+  await c.locator(".execute .primary").click();
+  await expect(c.locator(".feedback")).toContainText(/계산 완료|오류|미지원/);
+  await expect(c.locator(".feedback")).toHaveText("계산 완료");
+}
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+});
+test("라플라스 역변환의 약분 전 제외점은 후속 대입에도 남는다", async ({
+  page,
+}) => {
+  const c = page.locator("article").first();
+  await command(c, "laplace");
+  await c.getByLabel("라플라스 연산").selectOption("역변환");
+  await c.locator(".source").fill("(s-1)/(s^2-1)");
+  await run(c);
+  await c.locator(".answer").first().getByText("대입", { exact: true }).click();
+  const other = page.locator("article").last();
+  await other.getByLabel("대입값").fill("s=1");
+  await run(other);
+  await expect(other.locator("h3")).toHaveText("정의되지 않음");
+  await other.getByLabel("대입값").fill("s=2");
+  await run(other);
+  await expect(other.locator(".conclusion .math")).toHaveAttribute(
+    "data-tex",
+    /frac.*1.*3/,
+  );
+});
+
+test("단측 라플라스 반평면과 초기값 검산", async ({ page }) => {
+  const c = page.locator("article");
+  await command(c, "laplace");
+  await c.locator(".source").fill("exp(-2t)");
+  await run(c);
+  await expect(c.locator(".conclusion .math").nth(1)).toHaveAttribute(
+    "data-tex",
+    /Re.*>-2/,
+  );
+  await c.getByLabel("라플라스 연산").selectOption("초기값 문제");
+  await c.locator(".source").fill("y′+2y=0");
+  await run(c);
+  await expect(c.locator(".conclusion .math").last()).toHaveAttribute(
+    "data-tex",
+    /3 e.*- 2 t/,
+  );
+});

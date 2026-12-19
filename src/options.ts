@@ -47,6 +47,30 @@ const optimize: Field[] = [
   },
 ];
 const fields: Record<string, Field[]> = {
+  laplace: [
+    {
+      key: "direction",
+      label: "라플라스 연산",
+      initial: "순변환",
+      choices: ["순변환", "역변환", "초기값 문제"],
+    },
+    { key: "time", label: "시간 변수", initial: "t", raw: true },
+    { key: "image", label: "변환 변수", initial: "s", raw: true },
+    {
+      key: "states",
+      label: "미지 함수",
+      initial: "y",
+      raw: true,
+      when: ["direction", "초기값 문제"],
+    },
+    {
+      key: "boundary",
+      label: "원점 초기 조건",
+      initial: "y(0)=3",
+      raw: true,
+      when: ["direction", "초기값 문제"],
+    },
+  ],
   mle: [
     {
       key: "loglik",
@@ -543,6 +567,7 @@ export function optionValues(op: string, options: Record<string, string>) {
 }
 
 export function dynamics(op: string, options: Record<string, string>) {
+  if (op === "laplace" && options.direction === "초기값 문제") op = "ode";
   if (op !== "ode" && op !== "ivp" && op !== "phase") return undefined;
   const time = (options.time ?? "t").trim();
   const states = (options.states ?? (op === "phase" ? "x,y" : "y"))
