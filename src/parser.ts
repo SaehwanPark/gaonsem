@@ -65,7 +65,7 @@ for (const [i, c] of [..."αβγδεζηθικλμνξοπρστυφχψω"].ent
 const funcs = ["sqrt", "sin", "cos", "ln", "log", "exp", "abs"];
 for (const f of funcs) aliases.set("\\" + f, f);
 const tokenRe =
-  /\\(?:begin|end)\{(?:p|b)?matrix\}|\\\\|\\exponentialE|\\operatorname\{(?:sin|cos|exp|ln|abs)\}|\s+|\\(?:left|right|,|;|!|quad| )|\\mathbb\{Z\}|\\[a-zA-Z]+|\\\||\d+(?:\.\d+)?|\.\d+|sqrt|sin|cos|exp|abs|log|ln|lambda|alpha|beta|gamma|theta|<=|>=|!=|\|\||./gsu;
+  /\\(?:begin|end)\{(?:p|b)?matrix\}|\\\\|\\exponentialE|\\operatorname\{[a-zA-Z]+\}|[a-zA-Z]{2,}(?=\s*(?:\\left\s*)?\()|\s+|\\(?:left|right|,|;|!|quad| )|\\mathbb\{Z\}|\\[a-zA-Z]+|\\\||\d+(?:\.\d+)?|\.\d+|sqrt|sin|cos|exp|abs|log|ln|lambda|alpha|beta|gamma|theta|<=|>=|!=|\|\||./gsu;
 type Token = { text: string; start: number; end: number };
 function tokenize(s: string) {
   if (s.length > 4096)
@@ -77,6 +77,24 @@ function tokenize(s: string) {
     if (/^\s|^\\(left|right|,|;|!|quad| )$/.test(raw)) continue;
     let text = aliases.get(raw) ?? raw;
     if (raw.startsWith("\\operatorname{")) text = raw.slice(14, -1);
+    const name = text.replace(/^\\/, "");
+    if (
+      /^[a-zA-Z]{2,}$/.test(name) &&
+      !funcs.includes(name) &&
+      !greek.includes(name) &&
+      !["frac", "in"].includes(name) &&
+      (raw.startsWith("\\operatorname{") ||
+        /^\s*(?:\\left\s*)?\(/.test(s.slice(m.index + raw.length)))
+    ) {
+      throw new Diagnostic(
+        name +
+          " 함수는 지원하지 않습니다. 곱셈이라면 " +
+          [...name].join("*") +
+          "*(x)처럼 *를 넣으세요.",
+        m.index,
+        m.index + raw.length,
+      );
+    }
     if (raw.startsWith("\\begin{")) {
       environments.push(raw.slice(6));
       text = "[";
@@ -145,6 +163,7 @@ function read(source: string) {
     expect(open);
     if (empty && (!peek() || peek() === close)) fail(empty);
     const e = sum();
+    if (empty && peek() === ",") fail(empty);
     expect(close);
     return { ...e, start, end: tokens[i - 1].end };
   }
@@ -200,7 +219,7 @@ function read(source: string) {
       const arg =
         t === "sqrt" && peek() !== "("
           ? argument("제곱근 안의 식을 입력하세요.")
-          : group("(", ")");
+          : group("(", ")", t + "(x)처럼 인수를 하나 넣으세요.");
       return node(t === "log" ? "ln" : t, [arg], start, arg.end);
     }
     if (t === "|" || t === "‖") {

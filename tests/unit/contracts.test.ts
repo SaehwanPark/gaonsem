@@ -226,3 +226,35 @@ test("가정의 모순을 십진 반올림 없이 검사한다", () => {
     prepare(cell("x", { assume: "x>9007199254740992,x<9007199254740993" })),
   ).not.toThrow();
 });
+
+describe("함수 이름과 곱셈", () => {
+  test.each(["tan", "asin", "det", "unknown", "\\det", "\\operatorname{det}"])(
+    "%s 위치에서 중단",
+    (name) => {
+      expect(() =>
+        prepare(cell("x+ " + name + "\\left(x\\right)", { op: "diff" })),
+      ).toThrowError(
+        expect.objectContaining({
+          start: 3,
+          end: 3 + name.length,
+          message: expect.stringContaining("곱셈"),
+        }),
+      );
+    },
+  );
+  test.each(["sin()", "sin(x,y)", "\\cos()", "sin([x;y])"])(
+    "인수 검사 %s",
+    (source) => {
+      expect(() => prepare(cell(source))).toThrow();
+    },
+  );
+  test.each([
+    ["ax", "*"],
+    ["x(y+1)", "*"],
+    ["t*a*n*x", "*"],
+    ["sin(x)", "sin"],
+    ["\\operatorname{sin}(x)", "sin"],
+  ])("%s 해석", (source, op) => {
+    expect(parse(source).op).toBe(op);
+  });
+});
