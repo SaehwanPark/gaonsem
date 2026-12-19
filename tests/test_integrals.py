@@ -32,3 +32,27 @@ def test_improper_and_principal_value():
   assert integral(1 / x, -1, 1, "코시 주값")["rows"][0]["answer"] == "0"
   assert integral(s.exp(-x), 0, "inf")["rows"][0]["answer"] == "1"
   assert integral(1 / s.sqrt(x), 0, 1)["rows"][0]["answer"] == "2"
+
+
+def test_quadrature_does_not_certify_or_cancel_divergence():
+  from decimal import Decimal
+
+  from engine.integrals import definite
+
+  def num(n):
+    return {"op": "num", "value": str(n)}
+
+  for f, ref in [(s.exp(-x * x), "0.746824132812427"), (1 / s.sqrt(x), "2")]:
+    options = {
+      "lower": num(0),
+      "upper": num(1),
+      "method": "수치",
+      "tolerance": num("0.000000000001"),
+      "budget": num(10000),
+    }
+    r = definite(f, x, [], options)
+    approx = r["rows"][0]["approximate"]
+    assert not approx["guaranteed"]
+    assert abs(Decimal(approx["decimal"]) - Decimal(ref)) < Decimal("1e-10")
+  assert definite(1 / x, x, [], {**options, "lower": num(-1)})["title"] == "이상적분 발산"
+  assert definite(x, x, [], {**options, "budget": num(1)})["title"] == "수렴 미확인"

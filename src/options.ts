@@ -6,6 +6,7 @@ type Field = {
   initial: string;
   choices?: readonly string[];
   endpoint?: boolean;
+  when?: [string, string];
 };
 const fields: Record<string, Field[]> = {
   definite: [
@@ -15,7 +16,19 @@ const fields: Record<string, Field[]> = {
       key: "method",
       label: "적분 방법",
       initial: "일반",
-      choices: ["일반", "코시 주값"],
+      choices: ["일반", "코시 주값", "수치"],
+    },
+    {
+      key: "tolerance",
+      label: "목표 절대오차",
+      initial: "10^(-12)",
+      when: ["method", "수치"],
+    },
+    {
+      key: "budget",
+      label: "최대 평가 횟수",
+      initial: "10000",
+      when: ["method", "수치"],
     },
   ],
   limit: [
@@ -28,14 +41,15 @@ const fields: Record<string, Field[]> = {
     },
   ],
 };
-export const parameters = (op: string) => fields[op] ?? [];
+export const parameters = (op: string, options: Record<string, string>) =>
+  (fields[op] ?? []).filter((f) => !f.when || options[f.when[0]] === f.when[1]);
 export const optionSummary = (op: string, options: Record<string, string>) =>
-  parameters(op)
+  parameters(op, options)
     .map((f) => f.label + " " + (options[f.key] ?? f.initial))
     .join(" · ");
 export function optionValues(op: string, options: Record<string, string>) {
   const values: Record<string, Expr | string> = {};
-  for (const f of parameters(op)) {
+  for (const f of parameters(op, options)) {
     const raw = (options[f.key] ?? f.initial).trim();
     if (f.choices) {
       if (!f.choices.includes(raw))

@@ -51,3 +51,15 @@ test("일반 적분 발산과 별도 선택한 주값", async ({ page }) => {
   await run(c);
   await expect(c.locator(".conclusion .math")).toHaveAttribute("data-tex", "0");
 });
+
+test("수치적분의 추정 오차와 예산 소진", async ({ page }) => {
+  const c = page.locator("article");
+  await c.locator(".source").fill("exp(-x^2)");
+  await command(c, "definite");
+  await c.getByLabel("적분 방법").selectOption("수치");
+  await run(c);
+  await expect(c.locator(".decimal")).toContainText("0.7468241328124");
+  await c.getByLabel("최대 평가 횟수").fill("1");
+  await run(c);
+  await expect(c.locator("h3")).toHaveText("수렴 미확인");
+});

@@ -2,8 +2,9 @@
 
 import sympy as s
 
-from .core import inline, latex, result, row, values
+from .core import Unsupported, inline, latex, result, row, values
 from .limits import endpoint
+from .quadrature import quadrature
 
 
 def primitive(f, x, guards):
@@ -124,6 +125,8 @@ def definite(f, x, guards, options):
     total = s.S.Zero
     divergent = False
     for part in intervals:
+      if options["method"] == "수치" and not (part.left_open or part.right_open):
+        continue
       v = integral_piece(f, x, part)
       proof.append(inline(part) + "에서 " + inline(v))
       if v in (s.oo, -s.oo) or isinstance(v, s.AccumBounds):
@@ -143,7 +146,11 @@ def definite(f, x, guards, options):
         return unresolved(proof)
       title = "코시 주값 · 일반 적분 발산"
       proof.append("특이점 양쪽에서 같은 폭을 제외한 극한입니다.")
+    if options["method"] == "수치":
+      return quadrature(f, x, intervals, options, orientation, proof, fixed)
     value = s.simplify(orientation * total)
     return result(title, [row(latex(value), title, fixed, values(("", value)))], proof)
+  except Unsupported:
+    raise
   except (ValueError, TypeError, NotImplementedError):
     return unresolved(proof)
