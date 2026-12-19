@@ -27,9 +27,20 @@ def evaluator(expr, x):
     return real_power
   if expr.is_Pow:
     return lambda t: math.pow(children[0](t), children[1](t))
-  fn = {s.Abs: abs, s.log: math.log, s.sin: math.sin, s.cos: math.cos, s.exp: math.exp}.get(
-    expr.func
-  )
+  fn = {
+    s.Abs: abs,
+    s.log: math.log,
+    s.sin: math.sin,
+    s.cos: math.cos,
+    s.tan: math.tan,
+    s.asin: math.asin,
+    s.acos: math.acos,
+    s.atan: math.atan,
+    s.sinh: math.sinh,
+    s.cosh: math.cosh,
+    s.tanh: math.tanh,
+    s.exp: math.exp,
+  }.get(expr.func)
   if fn:
     return lambda t: fn(children[0](t))
   raise Unsupported("이 함수는 그래프 표본을 계산할 수 없습니다.")
@@ -68,6 +79,11 @@ def graph(expr, x, guards, settings):
       test = substitute(condition, mapping)
       if test is s.false:
         domain = s.EmptySet
+      elif isinstance(test, s.Unequality) and test.has(s.cos, s.sin):
+        excluded = s.solveset(test.lhs - test.rhs, x, domain=s.Interval(left, right))
+        if not isinstance(excluded, s.FiniteSet) and excluded is not s.EmptySet:
+          raise Unsupported("극점을 분리할 수 없습니다. 구간을 줄이세요.")
+        domain = domain - excluded
       elif test is not s.true:
         domain = domain.intersect(test.as_set())
   except (NotImplementedError, ValueError, TypeError):

@@ -228,7 +228,7 @@ test("가정의 모순을 십진 반올림 없이 검사한다", () => {
 });
 
 describe("함수 이름과 곱셈", () => {
-  test.each(["tan", "asin", "det", "unknown", "\\det", "\\operatorname{det}"])(
+  test.each(["sec", "csc", "det", "unknown", "\\det", "\\operatorname{det}"])(
     "%s 위치에서 중단",
     (name) => {
       expect(() =>
@@ -272,11 +272,22 @@ test("상수와 동명의 기호는 수식 왕복과 버전 1 복원 뒤에도 �
   const doc = loadDocument(
     JSON.stringify({ ...documentFile([old]), format: 1 }),
   );
-  expect(doc.format).toBe(2);
+  expect(doc.format).toBe(3);
   const restored = loadDocument(JSON.stringify(doc));
   expect(prepare(restored.cells[0]).es[0].args.map((e) => e.op)).toEqual([
     "sym",
     "sym",
   ]);
   expect(prepare(cell("sin(π)+ln(ℯ)")).vars).toEqual([]);
+});
+
+test("이전 문서의 삼각함수는 재실행 전에 의미를 확인한다", () => {
+  const doc = loadDocument(
+    JSON.stringify({ ...documentFile([cell("tan(x)")]), format: 1 }),
+  );
+  expect(() => prepare(loadDocument(JSON.stringify(doc)).cells[0])).toThrow(
+    "이전 문서",
+  );
+  for (const name of ["tan", "asin", "acos", "atan", "sinh", "cosh", "tanh"])
+    expect(parse(tex(parse(name + "(x)"))).op).toBe(name);
 });

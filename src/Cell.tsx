@@ -24,7 +24,7 @@ import {
   symbols,
   follow,
 } from "./model";
-import { Diagnostic, tex, display } from "./parser";
+import { Diagnostic, tex, display, trig, functionTex } from "./parser";
 import { MathText, Command } from "./shared";
 import type { Run } from "./queue";
 import { PlotControls } from "./Graph";
@@ -141,7 +141,7 @@ export function NotebookCell({
           : s.op;
     edit({ source: value, settings: { ...s, op, vars: [] } });
   }
-  function insertConstant(value: string) {
+  function insertMath(value: string) {
     if (visual) {
       const mf = document
         .getElementById(c.id)
@@ -324,6 +324,14 @@ export function NotebookCell({
               )}
             </div>
           )}
+          {c.reviewCalls && (
+            <button
+              type="button"
+              onClick={() => edit({ reviewCalls: undefined })}
+            >
+              이전 문서의 삼각함수 해석 확인 · 곱셈은 *로 수정
+            </button>
+          )}
           {visual ? (
             <Suspense fallback={<p>편집기 준비 중…</p>}>
               <Visual
@@ -348,18 +356,36 @@ export function NotebookCell({
           )}
           {!c.ref && (
             <div className="line">
+              <select
+                aria-label="함수 삽입"
+                value=""
+                onChange={(event) => {
+                  const name = event.target.value;
+                  if (name)
+                    insertMath(
+                      visual
+                        ? functionTex(name) + "\\left(#0\\right)"
+                        : name + "(x)",
+                    );
+                }}
+              >
+                <option value="">함수 · 라디안</option>
+                {trig.map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </select>
               <small>상수</small>
               <button
                 type="button"
                 title="원주율"
-                onClick={() => insertConstant("\\pi ")}
+                onClick={() => insertMath("\\pi ")}
               >
                 π
               </button>
               <button
                 type="button"
                 title="자연상수"
-                onClick={() => insertConstant("\\mathrm{e}")}
+                onClick={() => insertMath("\\mathrm{e}")}
               >
                 ℯ
               </button>

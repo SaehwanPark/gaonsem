@@ -353,7 +353,7 @@ test("미지원 함수와 인수 오류는 워커 생성 전에 위치를 표시
 }) => {
   const c = page.locator("article");
   const input = c.locator(".source");
-  for (const source of ["2+tan(x)", "2+asin(x)", "2+det(A)", "sin(x,y)"]) {
+  for (const source of ["2+sec(x)", "2+csc(x)", "2+det(A)", "sin(x,y)"]) {
     await input.fill(source);
     await expect(c.locator(".primary")).toBeDisabled();
     await expect(c.locator(".error")).toContainText(
@@ -447,4 +447,21 @@ test("실수 거듭제곱과 기호 지수 미분의 조건을 이어 쓴다", a
     "data-tex",
     "0",
   );
+});
+
+test("라디안과 역함수의 주값, 끝점 미분 범위를 확인한다", async ({ page }) => {
+  const c = page.locator("article");
+  const input = c.locator(".source");
+  await c.getByLabel("함수 삽입").selectOption("tan");
+  await expect(input).toHaveValue("tan(x)");
+  await input.fill("tan(π/4)");
+  await run(c);
+  await expect(c.locator(".conclusion .math")).toHaveAttribute("data-tex", "1");
+  await input.fill("asin(x)");
+  await c.getByText("수식", { exact: true }).click();
+  await expect(c.locator("math-field")).toBeVisible();
+  await command(c, "diff");
+  await run(c);
+  await expect(c.locator(".conditions [data-tex='x < 1']")).toHaveCount(1);
+  await expect(c.locator(".result")).toContainText("주값");
 });

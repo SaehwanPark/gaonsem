@@ -71,13 +71,7 @@ def source(x):
     if expo.is_Rational and expo.q == 2:
       return "sqrt(" + source(base) + ")^(" + str(expo.p) + ")"
     return "(" + source(base) + ")^(" + source(expo) + ")"
-  for fn, name in [
-    (s.sin, "sin"),
-    (s.cos, "cos"),
-    (s.log, "ln"),
-    (s.Abs, "abs"),
-    (s.exp, "exp"),
-  ]:
+  for name, fn in UNARY.items():
     if x.func == fn:
       return name + "(" + source(x.args[0]) + ")"
   raise Unsupported("이 결과는 지원 문법 밖에 있어 표시만 가능합니다.")
@@ -161,6 +155,24 @@ class OddPower(s.Function):
     return r"\left(" + printer._print(base) + r"\right)^{" + printer._print(exponent) + "}"
 
 
+UNARY = {
+  "sin": s.sin,
+  "cos": s.cos,
+  "ln": s.log,
+  "exp": s.exp,
+  "sqrt": s.sqrt,
+  "abs": s.Abs,
+  "tan": s.tan,
+  "asin": s.asin,
+  "acos": s.acos,
+  "atan": s.atan,
+  "sinh": s.sinh,
+  "cosh": s.cosh,
+  "tanh": s.tanh,
+}
+PRINCIPAL = {"asin": "[−π/2, π/2]", "acos": "[0, π]", "atan": "(−π/2, π/2)"}
+
+
 class Reader:
   def __init__(self, table=None):
     self.guards = []
@@ -197,16 +209,15 @@ class Reader:
       self.guard(s.Gt(a, 0))
     if op == "sqrt":
       self.guard(s.Ge(a, 0))
-    unary = {
-      "sin": s.sin,
-      "cos": s.cos,
-      "ln": s.log,
-      "exp": s.exp,
-      "sqrt": s.sqrt,
-      "abs": s.Abs,
-    }
-    if op in unary:
-      return unary[op](a)
+    if op in PRINCIPAL:
+      self.notes.append(op + " 주값 범위 " + PRINCIPAL[op] + " · 라디안")
+    if op in ("asin", "acos"):
+      self.guard(s.Ge(a, -1))
+      self.guard(s.Le(a, 1))
+    if op == "tan":
+      self.guard(s.Ne(s.cos(a), 0))
+    if op in UNARY:
+      return UNARY[op](a)
     if op == "transpose":
       if not a.is_Matrix:
         raise Unsupported("전치할 행렬이나 열벡터를 지정하세요.")

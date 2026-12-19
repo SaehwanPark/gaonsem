@@ -68,7 +68,28 @@ for (const [i, c] of [..."αβγδεζηθικλμνξοπρστυφχψω"].ent
 aliases.set("π", "π");
 aliases.set("\\pi", "π");
 const constant = (t: string) => t === "π" || t === "ℯ";
-const funcs = ["sqrt", "sin", "cos", "ln", "log", "exp", "abs"];
+export const trig = [
+  "sin",
+  "cos",
+  "tan",
+  "asin",
+  "acos",
+  "atan",
+  "sinh",
+  "cosh",
+  "tanh",
+];
+export function functionTex(name: string) {
+  return (
+    "\\" +
+    (["asin", "acos", "atan"].includes(name) ? "arc" + name.slice(1) : name)
+  );
+}
+for (const name of trig) {
+  aliases.set(functionTex(name), name);
+  aliases.set(functionTex(name).slice(1), name);
+}
+const funcs = ["sqrt", ...trig, "ln", "log", "exp", "abs"];
 for (const f of funcs) aliases.set("\\" + f, f);
 const tokenRe =
   /\\(?:begin|end)\{(?:p|b)?matrix\}|\\\\|\\mathrm\{e\}|\\exponentialE|\\operatorname\{[a-zA-Z]+\}|[a-zA-Z]{2,}(?=\s*(?:\\left\s*)?\()|\s+|\\(?:left|right|,|;|!|quad| )|\\mathbb\{Z\}|\\[a-zA-Z]+|\\\||\d+(?:\.\d+)?|\.\d+|sqrt|sin|cos|exp|abs|log|ln|lambda|alpha|beta|gamma|theta|<=|>=|!=|\|\||./gsu;
@@ -82,7 +103,8 @@ function tokenize(s: string) {
     const raw = m[0];
     if (/^\s|^\\(left|right|,|;|!|quad| )$/.test(raw)) continue;
     let text = aliases.get(raw) ?? raw;
-    if (raw.startsWith("\\operatorname{")) text = raw.slice(14, -1);
+    if (raw.startsWith("\\operatorname{"))
+      text = aliases.get(raw.slice(14, -1)) ?? raw.slice(14, -1);
     const name = text.replace(/^\\/, "");
     if (
       /^[a-zA-Z]{2,}$/.test(name) &&
@@ -438,7 +460,7 @@ export function tex(e: Expr, parent = 0): string {
       return e.args.map((x) => tex(x)).join(",\\;");
     default:
       if (funcs.includes(op))
-        return "\\" + op + "\\left(" + tex(a) + "\\right)";
+        return functionTex(op) + "\\left(" + tex(a) + "\\right)";
       out =
         tex(a, p) +
         ({ "*": "\\cdot ", "!=": "\\ne ", "<=": "\\le ", ">=": "\\ge " }[op] ??

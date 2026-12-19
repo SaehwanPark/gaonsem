@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.8.0 · 2026-12-19
+
+- [#56](https://github.com/SaehwanPark/gaonsem/pull/56) 삼각·역삼각·쌍곡함수와 역함수 주값, 탄젠트 극점 분리를 지원한다.
+
 ## 0.7.0 · 2026-12-19
 
 - [#55](https://github.com/SaehwanPark/gaonsem/pull/55) 홀수 분모의 실수 거듭제곱과 양수 밑의 기호 지수 미분을 지원한다.
