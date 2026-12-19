@@ -22,6 +22,7 @@ from .core import (
 from .decompose import decompose, svd_report
 from .demand import statics
 from .distributions import distribution
+from .inference import hypothesis
 from .integrals import definite, multiple, primitive
 from .ivp import ivp
 from .limits import limits
@@ -182,6 +183,8 @@ def calculate(data):
     return moments(f, guards, data["options"])
   if op == "stats":
     return describe(f, guards, data.get("sample"))
+  if op == "test":
+    return hypothesis(f, guards, data.get("sample"), data["options"])
   if op == "integrate":
     return primitive(f, variables[0], guards)
   if op == "multiple":

@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.37.0 · 2026-12-19
+
+- [#85](https://github.com/SaehwanPark/gaonsem/pull/85) 한 표본·Welch·대응표본 t와 정확 이항 검정에 대립 방향, p값, 신뢰구간과 판단 근거를 표시합니다.
+
 ## 0.36.0 · 2026-12-19
 
 - [#84](https://github.com/SaehwanPark/gaonsem/pull/84) 관측 열의 평균·중앙값·표본 및 모집단 분산·표준편차와 공분산·상관계수를 계산합니다.

@@ -12,9 +12,10 @@ import {
   isCondition,
   display,
 } from "./parser";
-export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.36.0";
+export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.37.0";
 export const commands = {
   exact: "정확히 계산",
+  test: "가설검정·신뢰구간",
   stats: "기술통계·상관",
   moments: "기댓값·분산·공분산",
   distribution: "확률분포·분위수",
