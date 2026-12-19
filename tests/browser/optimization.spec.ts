@@ -123,3 +123,20 @@ test("간접효용의 소득 미분과 승수의 차이", async ({ page }) => {
   await c.locator('[data-field="assume"]').fill("p>0,q>0,m>0,a=0");
   await expect(d.locator(".result")).toContainText("재계산 필요");
 });
+
+test("수치 최적화는 시작점별 후보와 위반량을 보존한다", async ({ page }) => {
+  const c = page.locator("article");
+  await c.locator(".source").fill("(x-2)^2+(y-1)^2");
+  await c.locator(".controls .command>button").click();
+  await c.getByLabel("연산 검색").fill("/minimize");
+  await c.getByLabel("연산 검색").press("Enter");
+  await c.getByLabel("제약", { exact: true }).fill("x+y<=2,x>=0,y>=0");
+  for (const name of ["x", "y"]) await c.getByLabel("변수 " + name).click();
+  await c.getByLabel("최적화 방법").selectOption("수치");
+  await run(c);
+  await expect(c.locator(".result")).toContainText("제약 위반량");
+  await expect(c.locator(".conclusion .math").last()).toHaveAttribute(
+    "data-tex",
+    "0.5",
+  );
+});

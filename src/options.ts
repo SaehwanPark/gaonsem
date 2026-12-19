@@ -18,7 +18,36 @@ const rhs: Field = {
   optional: true,
   matrix: true,
 };
+const optimize: Field[] = [
+  {
+    key: "algorithm",
+    label: "최적화 방법",
+    initial: "기호",
+    choices: ["기호", "수치"],
+  },
+  {
+    key: "starts",
+    label: "시작점 · 열마다 한 점",
+    initial: "[1;1]",
+    vector: true,
+    when: ["algorithm", "수치"],
+  },
+  {
+    key: "precision",
+    label: "허용 오차",
+    initial: "10^(-9)",
+    when: ["algorithm", "수치"],
+  },
+  {
+    key: "maxsteps",
+    label: "최대 반복",
+    initial: "300",
+    when: ["algorithm", "수치"],
+  },
+];
 const fields: Record<string, Field[]> = {
+  minimize: optimize,
+  maximize: optimize,
   root: [
     {
       key: "search",
