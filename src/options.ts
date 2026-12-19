@@ -47,6 +47,35 @@ const optimize: Field[] = [
   },
 ];
 const fields: Record<string, Field[]> = {
+  ols: [
+    {
+      key: "response",
+      label: "반응 열 이름·번호 (기본 마지막)",
+      initial: "",
+      raw: true,
+      optional: true,
+    },
+    {
+      key: "predictors",
+      label: "설명 열 순서 (기본 나머지)",
+      initial: "",
+      raw: true,
+      optional: true,
+    },
+    {
+      key: "intercept",
+      label: "절편",
+      initial: "포함",
+      choices: ["포함", "제외"],
+    },
+    {
+      key: "covariance",
+      label: "공분산 추정",
+      initial: "고전적",
+      choices: ["고전적", "HC1"],
+    },
+    { key: "alpha", label: "유의수준", initial: "0.05" },
+  ],
   test: [
     {
       key: "method",

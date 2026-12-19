@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.38.0 · 2026-12-19
+
+- [#86](https://github.com/SaehwanPark/gaonsem/pull/86) 선형회귀에서 반응·설명 열과 절편을 고르고 고전적 공분산 및 HC1 계수표를 비교합니다.
+
 ## 0.37.0 · 2026-12-19
 
 - [#85](https://github.com/SaehwanPark/gaonsem/pull/85) 한 표본·Welch·대응표본 t와 정확 이항 검정에 대립 방향, p값, 신뢰구간과 판단 근거를 표시합니다.

@@ -12,9 +12,10 @@ import {
   isCondition,
   display,
 } from "./parser";
-export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.37.0";
+export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.38.0";
 export const commands = {
   exact: "정확히 계산",
+  ols: "선형회귀·HC1",
   test: "가설검정·신뢰구간",
   stats: "기술통계·상관",
   moments: "기댓값·분산·공분산",
@@ -148,6 +149,13 @@ export const resultSchema = z.strictObject({
   rows: z.array(row).min(1),
   explore: row.optional(),
   proof: z.array(str),
+  report: z
+    .strictObject({
+      headers: z.array(str).min(1).max(32),
+      rows: z.array(z.array(str).max(32)).max(2001),
+    })
+    .refine((t) => t.rows.every((r) => r.length === t.headers.length))
+    .optional(),
   graph: graph.optional(),
   chart: chart.optional(),
   plane: plane.optional(),

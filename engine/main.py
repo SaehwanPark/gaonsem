@@ -35,6 +35,7 @@ from .phase import phase
 from .plot import graph
 from .recurrence import recurrence
 from .regions import solve_region
+from .regression import regression
 from .roots import roots
 from .series import summation, taylor
 from .solve import Solver
@@ -185,6 +186,8 @@ def calculate(data):
     return describe(f, guards, data.get("sample"))
   if op == "test":
     return hypothesis(f, guards, data.get("sample"), data["options"])
+  if op == "ols":
+    return regression(f, guards, data.get("sample"), data["options"])
   if op == "integrate":
     return primitive(f, variables[0], guards)
   if op == "multiple":

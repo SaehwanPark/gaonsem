@@ -74,3 +74,33 @@ def test_hypotheses_tail_and_interval():
   for data in [s.Matrix([1]), s.ones(3, 1)]:
     with pytest.raises(Unsupported):
       hypothesis(data, [], None, opts)
+
+
+def test_regression_covariance_and_identification():
+  import pytest
+
+  from engine.core import Unsupported
+  from engine.regression import fit, regression
+
+  x = s.Matrix([[1, 0], [1, 1], [1, 2]])
+  y = s.Matrix([1, 2, 4])
+  beta, fitted, e, sse, cov = fit(x, y, False)
+  assert beta == s.Matrix([s.Rational(5, 6), s.Rational(3, 2)]) and fitted + e == y
+  assert sse == s.Rational(1, 6) and cov[1, 1] == s.Rational(1, 12)
+  robust = fit(x, y, True)
+  assert robust[0] == beta
+  projection = x.pinv()
+  assert robust[-1] == 3 * projection * s.diag(*[z * z for z in e]) * projection.T
+  opts = {"intercept": "포함", "covariance": "고전적", "alpha": num("0.05")}
+  r = regression(x.col(1).row_join(y), [], None, opts)
+  assert answers(r)["잔차 자유도"] == "1"
+  assert r["report"]["headers"][-1] == "95% 상한"
+  origin = regression(x.col(1).row_join(s.ones(3, 1)), [], None, dict(opts, intercept="제외"))
+  assert answers(origin)["비중심 R²"] == s.latex(s.Rational(3, 5))
+  assert "상수 반응" in str(origin["proof"])
+  zeros = regression(x.col(1).row_join(s.zeros(3, 1)), [], None, dict(opts, intercept="제외"))
+  assert "R² 미정의" in str(zeros)
+  with pytest.raises(Unsupported, match="식별"):
+    regression(x.row_join(y), [], None, opts)
+  assert "부족" in regression(s.Matrix([[1, 2], [2, 3]]), [], None, opts)["title"]
+  assert "상수 반응" in str(regression(x.col(1).row_join(s.ones(3, 1)), [], None, opts))
