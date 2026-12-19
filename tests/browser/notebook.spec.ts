@@ -412,5 +412,8 @@ test("시각 편집에서 자연상수와 변수 e를 구별한다", async ({ pa
     { timeout: 3000 },
   );
   await run(c);
-  await expect(c.locator(".conclusion .math")).toHaveAttribute("data-tex", "\\mathrm{e}");
+  await expect(c.locator(".conclusion .math")).toHaveAttribute(
+    "data-tex",
+    "\\mathrm{e}",
+  );
 });

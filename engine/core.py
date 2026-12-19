@@ -10,8 +10,10 @@ class Unsupported(ValueError):
 
 
 class MathPrinter(LatexPrinter):
-  def _print_Exp1(self, expr):
-    return r"\mathrm{e}"
+  def _print(self, expr, **kwargs):
+    if expr is s.E:
+      return r"\mathrm{e}"
+    return super()._print(expr, **kwargs)
 
 
 def latex(value):
