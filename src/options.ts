@@ -47,6 +47,39 @@ const optimize: Field[] = [
   },
 ];
 const fields: Record<string, Field[]> = {
+  bellman: [
+    {
+      key: "mode",
+      label: "계획 기간",
+      initial: "유한기간",
+      choices: ["유한기간", "할인 무한기간"],
+    },
+    {
+      key: "transition",
+      label: "전이확률 · 상태별 행동 행 × 다음 상태 열",
+      initial: "[1]",
+      matrix: true,
+    },
+    { key: "discount", label: "할인율", initial: "1/2" },
+    {
+      key: "periods",
+      label: "기간 (종료 가치 0)",
+      initial: "3",
+      when: ["mode", "유한기간"],
+    },
+    {
+      key: "tol",
+      label: "목표 잔차",
+      initial: "10^(-12)",
+      when: ["mode", "할인 무한기간"],
+    },
+    {
+      key: "iterations",
+      label: "최대 반복",
+      initial: "500",
+      when: ["mode", "할인 무한기간"],
+    },
+  ],
   recurrence: [
     { key: "state", label: "현재 상태 순서", initial: "x", raw: true },
     { key: "initial", label: "초기 상태", initial: "0", vector: true },
