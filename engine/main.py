@@ -19,6 +19,7 @@ from .core import (
   values,
 )
 from .decompose import decompose, svd_report
+from .demand import statics
 from .integrals import definite, multiple, primitive
 from .limits import limits
 from .matrices import basis_report, eigen_report, matrix_report
@@ -167,6 +168,8 @@ def calculate(data):
     return taylor(f, variables[0], guards, data["options"])
   if op == "sum":
     return summation(f, variables[0], guards, data["options"])
+  if op == "statics":
+    return statics(f, variables[0], guards, data["related"])
   if op == "limit":
     return limits(f, variables[0], guards, data["options"])
   if op == "plot":

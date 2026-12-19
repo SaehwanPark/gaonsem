@@ -68,6 +68,11 @@ function Next({
           근삿값 사용
         </button>
       )}
+      {r.status === "optimal" && count > 0 && !v.source.startsWith("[") && (
+        <button type="button" onClick={() => follow(r, v, "statics")}>
+          비교정태
+        </button>
+      )}
       {ops.map((op) => (
         <button type="button" key={op} onClick={() => follow(r, v, op)}>
           {commands[op]}

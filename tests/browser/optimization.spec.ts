@@ -111,3 +111,15 @@ test("양의 가격과 로그 효용의 수요 및 예산 승수", async ({ page
   await run(c);
   await expect(c.locator("h3")).toContainText("미판정");
 });
+
+test("간접효용의 소득 미분과 승수의 차이", async ({ page }) => {
+  const c = page.locator("article").first();
+  await consumer(c);
+  await c.getByText("비교정태", { exact: true }).nth(2).click();
+  const d = page.locator("article").last();
+  await d.getByLabel("변수 m").click();
+  await run(d);
+  await expect(d.locator(".result")).toContainText("예산 승수 · 일치");
+  await c.locator('[data-field="assume"]').fill("p>0,q>0,m>0,a=0");
+  await expect(d.locator(".result")).toContainText("재계산 필요");
+});
