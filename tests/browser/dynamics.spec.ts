@@ -131,3 +131,21 @@ test("차분방정식의 초기 상태 변경과 이산 경로", async ({ page }
   await run(c);
   await expect(c.locator(".series tbody td").last()).toHaveText("2");
 });
+
+test("벨만 후진귀납과 할인 무한기간의 반복 한도", async ({ page }) => {
+  const c = page.locator("article");
+  await command(c, "bellman");
+  await c.locator(".source").fill("[2]");
+  await run(c);
+  await expect(c.locator(".conclusion .math")).toHaveAttribute(
+    "data-tex",
+    /frac.*7.*2/,
+  );
+  await c.getByLabel("계획 기간").selectOption("할인 무한기간");
+  await c.getByLabel("최대 반복").fill("1");
+  await run(c);
+  await expect(c.locator("h3")).toContainText("미수렴");
+  await c.getByLabel("최대 반복").fill("100");
+  await run(c);
+  await expect(c.locator("h3")).toHaveText("할인 무한기간 · 수렴");
+});

@@ -360,7 +360,11 @@ export function NotebookCell({
               rows={Math.min(12, Math.max(2, c.source.split("\n").length))}
               value={c.source}
               onChange={(e) => update(e.target.value)}
-              placeholder={"수식을 입력하세요.  예) (x^2-1)/(x-1)"}
+              placeholder={
+                s.op === "bellman"
+                  ? "보상 행렬 · 상태 행 × 행동 열  예) [2]"
+                  : "수식을 입력하세요.  예) (x^2-1)/(x-1)"
+              }
             />
           )}
           {!c.ref && (

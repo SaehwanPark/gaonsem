@@ -69,3 +69,33 @@ def test_discrete_dynamics_and_singular_fixed_point():
   y = symbol("y")
   options.update(state="x,y", initial=node("matrix", num(0), num(0), value="1"))
   assert "불안정" in recurrence(s.Matrix([x / 2, 2 * y]), [], options)["rows"][0]["label"]
+
+
+def test_bellman_boundary_and_policy():
+  import pytest
+  import sympy as s
+
+  from engine.bellman import bellman
+  from engine.core import Unsupported
+
+  opts = {
+    "mode": "유한기간",
+    "discount": num("0.5"),
+    "transition": node("matrix", num(1), num(1), value="1"),
+    "periods": num(3),
+  }
+  reward = s.Matrix([[1, 2]])
+  r = bellman(reward, [], opts)
+  assert r["chart"]["rows"] == [[0, 3.5], [1, 3.0], [2, 2.0], [3, 0]]
+  assert "0기 정책 · 2" in r["proof"]
+  assert "동률" in str(bellman(s.Matrix([[2, 2]]), [], opts)["proof"])
+  opts.update(mode="할인 무한기간", iterations=num(60), tol=num("0.000000000001"))
+  assert abs(bellman(reward, [], opts)["chart"]["rows"][-1][1] - 4) < 3e-12
+  assert "미수렴" in bellman(reward, [], dict(opts, iterations=num(1)))["title"]
+  with pytest.raises(Unsupported, match="할인율"):
+    bellman(reward, [], dict(opts, discount=num(1)))
+  for probs in [[1, 1, 0, 1], [-1, 2, 0, 1]]:
+    with pytest.raises(Unsupported, match="전이확률"):
+      bellman(
+        s.Matrix([1, 2]), [], dict(opts, transition=node("matrix", *map(num, probs), value="2"))
+      )

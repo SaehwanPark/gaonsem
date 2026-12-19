@@ -2,6 +2,7 @@ import json
 
 import sympy as s
 
+from .bellman import bellman
 from .calculus import Context, calculus, derivative_guards
 from .complexes import complex_calculation
 from .core import (
@@ -170,6 +171,8 @@ def calculate(data):
     return svd_report(f, guards, data["options"])
   if op == "recurrence":
     return recurrence(f, guards, data["options"])
+  if op == "bellman":
+    return bellman(f, guards, data["options"])
   if op == "integrate":
     return primitive(f, variables[0], guards)
   if op == "multiple":
