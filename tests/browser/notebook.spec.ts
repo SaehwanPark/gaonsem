@@ -373,3 +373,30 @@ test("미지원 함수와 인수 오류는 워커 생성 전에 위치를 표시
   await expect(input).toBeFocused();
   expect(page.workers()).toHaveLength(0);
 });
+
+test("상수 팔레트에서 정확식과 근삿값을 분리하고 이윤 변수에 대입한다", async ({
+  page,
+}) => {
+  const c = page.locator("article");
+  const input = c.locator(".source");
+  await c.getByTitle("원주율").click();
+  await command(c, "numeric");
+  await c.getByLabel("유효 자릿수").fill("30");
+  await run(c);
+  await expect(c.locator(".decimal")).toHaveText(
+    "≈ 3.14159265358979323846264338328",
+  );
+  await expect(c.locator(".conclusion .math")).toHaveAttribute(
+    "data-tex",
+    "\\pi",
+  );
+  await command(c, "exact");
+  await input.fill("sin(π)+ln(ℯ)");
+  await run(c);
+  await expect(c.locator(".conclusion .math")).toHaveAttribute("data-tex", "1");
+  await input.fill("\\varpi+e");
+  await command(c, "substitute");
+  await c.getByLabel("대입값").fill("\\varpi=2,e=3");
+  await run(c);
+  await expect(c.locator(".conclusion .math")).toHaveAttribute("data-tex", "5");
+});
