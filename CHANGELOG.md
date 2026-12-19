@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.41.0 · 2026-12-19
+
+- [#89](https://github.com/SaehwanPark/gaonsem/pull/89) 실수 푸리에 급수 계수·부분합과 연속 각주파수 변환·역변환을 제공합니다.
+
 ## 0.40.0 · 2026-12-19
 
 - [#88](https://github.com/SaehwanPark/gaonsem/pull/88) 단측 라플라스 변환과 수렴 반평면, 인과적 역변환 및 원점 초기값 문제를 검산합니다.
