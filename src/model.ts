@@ -15,6 +15,7 @@ import {
 export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.40.0";
 export const commands = {
   exact: "정확히 계산",
+  fourier: "푸리에 급수·변환",
   laplace: "라플라스 변환",
   mle: "최대우도 추정",
   ols: "선형회귀·HC1",

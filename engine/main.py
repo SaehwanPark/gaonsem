@@ -22,6 +22,7 @@ from .core import (
 from .decompose import decompose, svd_report
 from .demand import statics
 from .distributions import distribution
+from .fourier import fourier
 from .inference import hypothesis
 from .integrals import definite, multiple, primitive
 from .ivp import ivp
@@ -194,6 +195,8 @@ def calculate(data):
     return regression(f, guards, data.get("sample"), data["options"])
   if op == "mle":
     return likelihood(f, guards, data.get("sample"), data["options"])
+  if op == "fourier":
+    return fourier(f, guards, data["options"])
   if op == "integrate":
     return primitive(f, variables[0], guards)
   if op == "multiple":
