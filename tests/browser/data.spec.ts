@@ -1,0 +1,57 @@
+import { test, expect, type Locator } from "@playwright/test";
+import type { Op } from "../../src/model";
+async function command(c: Locator, op: Op) {
+  await c.locator(".controls .command>button").click();
+  await c.getByLabel("연산 검색").fill("/" + op);
+  await c.getByLabel("연산 검색").press("Enter");
+}
+async function run(c: Locator) {
+  await c.locator(".execute .primary").click();
+  await expect(c.locator(".feedback")).toContainText(/계산 완료|오류|미지원/);
+  await expect(c.locator(".feedback")).toHaveText("계산 완료");
+}
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+});
+test("CSV 미리보기, 산점도와 선택한 열의 연결", async ({ page }) => {
+  const cells = page.locator("article"),
+    c = cells.first();
+  await command(c, "data");
+  await c.getByLabel("표 이름 (선택)").fill("거래량");
+  const file = c.getByLabel("자료 파일");
+  await file.setInputFiles({
+    name: "test.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("x,y\n1,2\n2,4\n3,6"),
+  });
+  await expect(c.locator(".dataset tbody tr")).toHaveCount(3);
+  await expect(c.getByLabel("그래프 자료")).toHaveValue("1\t2\n2\t4\n3\t6");
+  await run(c);
+  await expect(c.locator(".plane circle")).toHaveCount(3);
+  await expect(page.locator("aside nav")).toContainText("거래량");
+  await expect(c.locator("h3")).toContainText("거래량");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  const path = await (await download).path();
+  await page.getByLabel("새 문서").click();
+  await page.locator("header input[type=file]").setInputFiles(path);
+  await expect(c.getByLabel("표 이름 (선택)")).toHaveValue("거래량");
+  await expect(c.locator(".result")).toContainText("저장 당시");
+  await page.getByRole("button", { name: "내보내기", exact: true }).click();
+  await expect(page.getByRole("dialog").locator("textarea")).toHaveValue(
+    /거래량/,
+  );
+  await page.keyboard.press("Escape");
+  await c.getByRole("button", { name: "상수 행렬로 변환" }).last().click();
+  const child = cells.nth(1);
+  await expect(child.locator(".source")).toHaveValue("[2;4;6]");
+  await run(child);
+  await c.locator(".source").fill("x,y\n1,2\n2,3");
+  await expect(child.locator(".result")).toContainText("재계산 필요");
+  await file.setInputFiles({
+    name: "big.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.alloc(16385),
+  });
+  await expect(c.getByRole("alert")).toContainText("16 KiB");
+});

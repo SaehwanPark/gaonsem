@@ -1,3 +1,4 @@
+import { DataPreview } from "./DataPreview";
 import { parameters } from "./options";
 import { optimizing } from "./model";
 import { Symbols } from "./Symbols";
@@ -148,7 +149,17 @@ export function NotebookCell({
         : !value.includes("=") && s.op === "solve"
           ? "exact"
           : s.op;
-    edit({ source: value, settings: { ...s, op, vars: [] } });
+    const options = { ...s.options };
+    if (
+      op === "data" &&
+      value.split(/\r?\n/, 1)[0] !== c.source.split(/\r?\n/, 1)[0]
+    )
+      delete options.columns;
+    edit({
+      source: value,
+      sample: undefined,
+      settings: { ...s, op, vars: [], options },
+    });
   }
   function insertMath(value: string) {
     if (visual) {
@@ -190,7 +201,7 @@ export function NotebookCell({
     add(follow(c, r, v, op, approx));
   }
   const math = c.kind === "math";
-  const visual = c.visual && !/\n/.test(c.source);
+  const visual = s.op !== "data" && c.visual && !/\n/.test(c.source);
   return (
     <article
       id={c.id}
@@ -238,7 +249,7 @@ export function NotebookCell({
           {c.approx && <small>근사 입력 · 정확도 미확인</small>}
         </div>
         <div className="line">
-          {math && (
+          {math && s.op !== "data" && (
             <div className="tabs">
               <button
                 type="button"
@@ -311,6 +322,7 @@ export function NotebookCell({
                         source: link.source,
                         inherited: link.inherited,
                         related: link.related,
+                        sample: link.sample,
                         ref: link.ref,
                         missing: false,
                         visual: false,
@@ -353,7 +365,7 @@ export function NotebookCell({
             <textarea
               ref={source}
               data-field="source"
-              aria-label="LaTeX 원문"
+              aria-label={s.op === "data" ? "표 원문" : "LaTeX 원문"}
               spellCheck={false}
               className="source"
               readOnly={!!c.ref}
@@ -361,13 +373,33 @@ export function NotebookCell({
               value={c.source}
               onChange={(e) => update(e.target.value)}
               placeholder={
-                s.op === "bellman"
-                  ? "보상 행렬 · 상태 행 × 행동 열  예) [2]"
-                  : "수식을 입력하세요.  예) (x^2-1)/(x-1)"
+                s.op === "data"
+                  ? "x,y\n1,2\n2,4\n3,6"
+                  : s.op === "bellman"
+                    ? "보상 행렬 · 상태 행 × 행동 열  예) [2]"
+                    : "수식을 입력하세요.  예) (x^2-1)/(x-1)"
               }
             />
           )}
-          {!c.ref && (
+          {s.op === "data" && (
+            <DataPreview
+              c={c}
+              update={update}
+              select={(columns) =>
+                change({ options: { ...s.options, columns } })
+              }
+            />
+          )}
+          {c.sample && (
+            <small>
+              자료 열 · {c.sample.columns.join(", ")} · {c.sample.used.length}행
+              사용{" "}
+              {c.sample.excluded.length > 0
+                ? "· 제외 " + c.sample.excluded.join(", ")
+                : ""}
+            </small>
+          )}
+          {!c.ref && s.op !== "data" && (
             <div className="line">
               <select
                 aria-label="함수 삽입"
@@ -422,7 +454,7 @@ export function NotebookCell({
               <Plus />식 추가
             </button>
           )}
-          {(latex || last.current) && (
+          {s.op !== "data" && (latex || last.current) && (
             <div className="interpret">
               <small>{latex ? "해석" : "이전 해석"}</small>
               <MathText text={latex || last.current} />
@@ -455,7 +487,12 @@ export function NotebookCell({
                 change({
                   op,
                   vars: [],
-                  system: op === "complex" ? "complex" : s.system,
+                  system:
+                    op === "complex"
+                      ? "complex"
+                      : op === "data"
+                        ? "real"
+                        : s.system,
                 })
               }
             />

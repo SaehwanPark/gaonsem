@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.33.0 · 2026-12-19
+
+- [#81](https://github.com/SaehwanPark/gaonsem/pull/81) CSV·탭 자료를 브라우저에서 미리 보고 선택한 열을 행렬과 산점도에 연결합니다.
+
 ## 0.32.0 · 2026-12-19
 
 - [#80](https://github.com/SaehwanPark/gaonsem/pull/80) 유한기간 후진귀납과 할인 무한기간 가치반복에서 상태별 가치와 행동 정책을 보여 줍니다.

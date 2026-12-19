@@ -999,3 +999,40 @@ dialog p {
   width: 100%;
   accent-color: #126a59;
 }
+.dataset {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 10px 0;
+}
+.dataset input[type="file"] {
+  max-width: 100%;
+}
+.data-scroll {
+  overflow: auto;
+}
+.dataset table {
+  border-collapse: collapse;
+  min-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.dataset td,
+.dataset th {
+  text-align: right;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.dataset th {
+  background: var(--soft);
+  color: var(--ink);
+}
+.dataset th small {
+  margin-left: 6px;
+  font-weight: 400;
+}
+.dataset input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+}
