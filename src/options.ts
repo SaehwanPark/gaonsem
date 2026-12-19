@@ -47,6 +47,11 @@ const optimize: Field[] = [
   },
 ];
 const fields: Record<string, Field[]> = {
+  recurrence: [
+    { key: "state", label: "현재 상태 순서", initial: "x", raw: true },
+    { key: "initial", label: "초기 상태", initial: "0", vector: true },
+    { key: "periods", label: "기간", initial: "20" },
+  ],
   phase: [
     { key: "states", label: "상태 순서", initial: "x,y", raw: true },
     {

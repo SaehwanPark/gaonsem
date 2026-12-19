@@ -29,6 +29,7 @@ from .ode import solve_ode
 from .optimization import optimize
 from .phase import phase
 from .plot import graph
+from .recurrence import recurrence
 from .regions import solve_region
 from .roots import roots
 from .series import summation, taylor
@@ -167,6 +168,8 @@ def calculate(data):
     return decompose(f, guards, data["options"])
   if op == "svd":
     return svd_report(f, guards, data["options"])
+  if op == "recurrence":
+    return recurrence(f, guards, data["options"])
   if op == "integrate":
     return primitive(f, variables[0], guards)
   if op == "multiple":

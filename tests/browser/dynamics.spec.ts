@@ -114,3 +114,20 @@ test("위상도의 닫힌 궤적과 잘못된 평형점", async ({ page }) => {
   await run(c);
   await expect(c.locator("h3")).toHaveText("평형점 아님");
 });
+
+test("차분방정식의 초기 상태 변경과 이산 경로", async ({ page }) => {
+  const c = page.locator("article");
+  await command(c, "recurrence");
+  await c.locator(".source").fill("x/2+1");
+  await c.getByLabel("기간", { exact: true }).fill("2");
+  await run(c);
+  await expect(c.locator(".series tbody td").last()).toHaveText("1.5");
+  await c.getByText("전체 표본 · 3개").click();
+  const table = c.getByRole("table", { name: "전체 표본" });
+  await expect(table.locator("td")).toHaveText(["0", "1", "1.5"]);
+  await table.getByRole("button", { name: "1", exact: true }).click();
+  await expect(c.getByLabel("표본 선택")).toHaveValue("1");
+  await c.getByLabel("초기 상태").fill("2");
+  await run(c);
+  await expect(c.locator(".series tbody td").last()).toHaveText("2");
+});
