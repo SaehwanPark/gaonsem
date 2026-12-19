@@ -51,7 +51,7 @@ export class Notebook {
       return;
     let input: Job["input"];
     try {
-      input = prepare(c);
+      input = prepare(c, this.state.doc);
     } catch {
       return;
     }
@@ -155,7 +155,7 @@ export class Notebook {
     if (!c || !linked(doc, c)) return;
     let input: Job["input"];
     try {
-      input = prepare(c);
+      input = prepare(c, this.state.doc);
     } catch {
       return;
     }

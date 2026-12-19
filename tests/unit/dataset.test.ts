@@ -29,7 +29,7 @@ test("인용 CSV와 탭 자료를 원문 그대로 보존하고 수치만 선택
 });
 test("문서 복원과 표 수정 시 연결된 결과만 무효화", () => {
   const c = cell("x,y\n1,2\n2,4\n3,6", { op: "data" });
-  const result = prepare(c).tableResult;
+  const result = prepare(c).localResult;
   if (!result) throw Error();
   const doc = completed(documentFile([c]), c.id, result, "r");
   const parent = doc.cells[0];

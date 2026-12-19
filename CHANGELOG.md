@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.45.0 · 2026-12-19
+
+- [#93](https://github.com/SaehwanPark/gaonsem/pull/93) 함수 정의 셀을 추가하고 이후 셀의 호출·미분·대입과 변경 전파를 지원합니다.
+
 ## 0.44.0 · 2026-12-19
 
 - [#92](https://github.com/SaehwanPark/gaonsem/pull/92) 고정 경계의 1차원 열방정식을 시간 슬라이더와 시공간 열지도로 탐색합니다.

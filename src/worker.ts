@@ -20,12 +20,12 @@ let runtime: ReturnType<typeof start> | undefined;
 self.onmessage = async ({ data }: { data: Job }) => {
   const { id, cell, rev } = data;
   try {
-    if (data.input.tableResult) {
+    if (data.input.localResult) {
       self.postMessage({
         id,
         cell,
         rev,
-        payload: { state: "done", result: data.input.tableResult },
+        payload: { state: "done", result: data.input.localResult },
       });
       return;
     }
