@@ -21,6 +21,7 @@ export const commands = {
   diff: "미분",
   integrate: "부정적분",
   definite: "정적분",
+  multiple: "반복 적분",
   limit: "극한",
   gradient: "그래디언트",
   jacobian: "야코비안",

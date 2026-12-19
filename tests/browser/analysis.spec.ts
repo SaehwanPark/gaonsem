@@ -63,3 +63,23 @@ test("수치적분의 추정 오차와 예산 소진", async ({ page }) => {
   await run(c);
   await expect(c.locator("h3")).toHaveText("수렴 미확인");
 });
+
+test("삼각형과 정육면체 반복 적분", async ({ page }) => {
+  const c = page.locator("article");
+  await c.locator(".source").fill("1");
+  await command(c, "multiple");
+  await c.getByLabel("1차 상한").fill("1-x");
+  await run(c);
+  await expect(c.locator(".conclusion .math")).toHaveAttribute(
+    "data-tex",
+    "\\frac{1}{2}",
+  );
+  await c.getByLabel("1차 상한").fill("1");
+  await c.getByLabel("적분 순서").selectOption("삼중");
+  await c.locator(".source").fill("x+y+z");
+  await run(c);
+  await expect(c.locator(".conclusion .math")).toHaveAttribute(
+    "data-tex",
+    "\\frac{3}{2}",
+  );
+});

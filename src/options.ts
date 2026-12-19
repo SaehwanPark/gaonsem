@@ -1,4 +1,4 @@
-import { parse, Diagnostic, isCondition, type Expr } from "./parser";
+import { names, parse, Diagnostic, isCondition, type Expr } from "./parser";
 
 type Field = {
   key: string;
@@ -9,6 +9,23 @@ type Field = {
   when?: [string, string];
 };
 const fields: Record<string, Field[]> = {
+  multiple: [
+    {
+      key: "dimension",
+      label: "적분 순서 · 안쪽부터",
+      initial: "이중",
+      choices: ["이중", "삼중"],
+    },
+    ...["y", "x", "z"].flatMap((name, i): Field[] => {
+      const when: [string, string] | undefined =
+        i === 2 ? ["dimension", "삼중"] : undefined;
+      return [
+        { key: "axis" + i, label: i + 1 + "차 변수", initial: name, when },
+        { key: "lo" + i, label: i + 1 + "차 하한", initial: "0", when },
+        { key: "hi" + i, label: i + 1 + "차 상한", initial: "1", when },
+      ];
+    }),
+  ],
   definite: [
     { key: "lower", label: "하한", initial: "0", endpoint: true },
     { key: "upper", label: "상한", initial: "1", endpoint: true },
@@ -72,6 +89,33 @@ export function optionValues(op: string, options: Record<string, string>) {
           f.key,
         );
       values[f.key] = e;
+    }
+  }
+  if (op === "multiple") {
+    const done = new Set<string>();
+    for (let i = 0; i < (values.dimension === "이중" ? 2 : 3); i++) {
+      const axis = values["axis" + i];
+      if (typeof axis === "string" || axis.op !== "sym" || done.has(axis.value))
+        throw new Diagnostic(
+          "적분 변수를 중복 없이 한 개씩 입력하세요.",
+          0,
+          1,
+          "axis" + i,
+        );
+      done.add(axis.value);
+      for (const key of ["lo" + i, "hi" + i]) {
+        const bound = values[key];
+        if (
+          typeof bound !== "string" &&
+          names([bound]).some((k) => done.has(k))
+        )
+          throw new Diagnostic(
+            "경계에는 현재 변수나 이미 적분한 변수를 쓸 수 없습니다.",
+            0,
+            bound.end,
+            key,
+          );
+      }
     }
   }
   return values;

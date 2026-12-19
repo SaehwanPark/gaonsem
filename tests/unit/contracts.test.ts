@@ -291,3 +291,19 @@ test("이전 문서의 삼각함수는 재실행 전에 의미를 확인한다",
   for (const name of ["tan", "asin", "acos", "atan", "sinh", "cosh", "tanh"])
     expect(parse(tex(parse(name + "(x)"))).op).toBe(name);
 });
+
+test("반복 적분 경계는 현재 변수나 소거한 변수에 의존할 수 없다", () => {
+  const invalid: Record<string, string>[] = [
+    { hi0: "y" },
+    { lo1: "y" },
+    { hi1: "1-x" },
+  ];
+  for (const options of invalid) {
+    expect(() => prepare(cell("1", { op: "multiple", options }))).toThrow(
+      "경계",
+    );
+  }
+  expect(
+    prepare(cell("1", { op: "multiple", options: { hi0: "1-x" } })).options.hi0,
+  ).toMatchObject({ op: "-" });
+});

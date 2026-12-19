@@ -17,7 +17,7 @@ from .core import (
   symbol,
   values,
 )
-from .integrals import definite, primitive
+from .integrals import definite, multiple, primitive
 from .limits import limits
 from .numeric import numeric
 from .optimization import optimize
@@ -119,6 +119,8 @@ def calculate(data):
     f = substitute(f, bindings).doit()
   if op == "integrate":
     return primitive(f, variables[0], guards)
+  if op == "multiple":
+    return multiple(f, guards, data["options"])
   if op == "definite":
     return definite(f, variables[0], guards, data["options"])
   if op == "limit":

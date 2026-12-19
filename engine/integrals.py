@@ -154,3 +154,31 @@ def definite(f, x, guards, options):
     raise
   except (ValueError, TypeError, NotImplementedError):
     return unresolved(proof)
+
+
+def multiple(f, guards, options):
+  from .core import Reader
+
+  proof = ["입력한 순서대로 안쪽부터 적분하며 순서를 교환하지 않습니다."]
+  reader = Reader()
+  done = set()
+  for i in range(2 if options["dimension"] == "이중" else 3):
+    x, a, b = [reader.read(options[key + str(i)]) for key in ("axis", "lo", "hi")]
+    if not x.is_Symbol or x in done or (a.free_symbols | b.free_symbols) & (done | {x}):
+      raise Unsupported("각 경계에는 바깥 변수와 매개변수만 사용할 수 있습니다.")
+    done.add(x)
+    if not f.is_polynomial(x) or any(
+      test.free_symbols & done for _, test in guards + reader.guards
+    ):
+      return unresolved(proof + ["유한 경계에서 적분 변수에 대한 다항식만 검사합니다."])
+    f = s.integrate(f, (x, a, b))
+    if f.has(s.Integral) or f.free_symbols & done:
+      return unresolved(proof)
+    proof.append(
+      inline(x) + " · " + inline(a) + "부터 " + inline(b) + "까지 적분한 결과 " + inline(f)
+    )
+  return result(
+    "반복 적분",
+    [row(latex(f), "입력 순서 유지", guards + reader.guards, values(("", f)))],
+    proof,
+  )
