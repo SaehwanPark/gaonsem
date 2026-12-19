@@ -57,7 +57,7 @@
       "inherited": [],
       "snapshot": {
         "id": "result-demand-2",
-        "version": "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.6.0",
+        "version": "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.50.0",
         "result": {
           "kind": "expression",
           "title": "함수 정의",
@@ -107,7 +107,7 @@
       "inherited": [],
       "snapshot": {
         "id": "result-demand-3",
-        "version": "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.6.0",
+        "version": "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.50.0",
         "result": {
           "kind": "expression",
           "title": "함수 정의",
@@ -185,7 +185,7 @@
       "inherited": [],
       "snapshot": {
         "id": "result-demand-5",
-        "version": "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.6.0",
+        "version": "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.50.0",
         "result": {
           "kind": "optimization",
           "title": "유일한 전역 최대점",
@@ -294,7 +294,7 @@
       ],
       "snapshot": {
         "id": "result-demand-6",
-        "version": "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.6.0",
+        "version": "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.50.0",
         "result": {
           "kind": "expression",
           "title": "대입 결과",
@@ -378,7 +378,7 @@
       ],
       "snapshot": {
         "id": "result-demand-7",
-        "version": "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.6.0",
+        "version": "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.50.0",
         "result": {
           "kind": "expression",
           "title": "대입 결과",
@@ -457,7 +457,7 @@
       },
       "snapshot": {
         "id": "result-demand-8",
-        "version": "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.6.0",
+        "version": "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.50.0",
         "result": {
           "kind": "expression",
           "title": "비교정태",
@@ -594,7 +594,7 @@
       ],
       "snapshot": {
         "id": "result-demand-10",
-        "version": "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.6.0",
+        "version": "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.50.0",
         "result": {
           "field": {
             "axes": ["x", "y"],

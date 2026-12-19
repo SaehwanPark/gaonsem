@@ -57,7 +57,7 @@
       "inherited": [],
       "snapshot": {
         "id": "result-oscillator-2",
-        "version": "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.6.0",
+        "version": "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.50.0",
         "result": {
           "kind": "expression",
           "title": "함수 정의",
@@ -112,7 +112,7 @@
       "uses": [{ "name": "initial", "cell": "oscillator-2" }],
       "snapshot": {
         "id": "result-oscillator-3",
-        "version": "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.6.0",
+        "version": "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.50.0",
         "result": {
           "kind": "expression",
           "title": "조건을 적용한 해",
@@ -207,7 +207,7 @@
       "uses": [{ "name": "initial", "cell": "oscillator-2" }],
       "snapshot": {
         "id": "result-oscillator-5",
-        "version": "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.6.0",
+        "version": "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.50.0",
         "result": {
           "kind": "expression",
           "title": "초기값 수치해",
