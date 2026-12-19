@@ -360,8 +360,8 @@ function splitList(s: string, field: string) {
   let offset = 0,
     brackets = 0;
   for (let i = 0; i <= s.length; i++) {
-    if (s[i] === "[") brackets++;
-    if (s[i] === "]") brackets--;
+    if ("[({".includes(s[i])) brackets++;
+    if ("])}".includes(s[i])) brackets--;
     if (
       i === s.length ||
       (!brackets && s[i - 1] !== "\\" && ",;\n".includes(s[i]))
