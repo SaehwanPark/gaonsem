@@ -347,3 +347,29 @@ test("미해결 범위에서 잔차 그래프로 이동하고 원문과 연결�
   await root.locator(".source").fill("x=0");
   await expect(graph.locator(".result")).toContainText("재계산 필요");
 });
+
+test("미지원 함수와 인수 오류는 워커 생성 전에 위치를 표시한다", async ({
+  page,
+}) => {
+  const c = page.locator("article");
+  const input = c.locator(".source");
+  for (const source of ["2+tan(x)", "2+asin(x)", "2+det(A)", "sin(x,y)"]) {
+    await input.fill(source);
+    await expect(c.locator(".primary")).toBeDisabled();
+    await expect(c.locator(".error")).toContainText(
+      source.startsWith("2") ? "위치 3" : "인수",
+    );
+  }
+  await input.press("Shift+Enter");
+  await expect
+    .poll(() => input.evaluate((e: HTMLTextAreaElement) => e.selectionStart))
+    .toBe(5);
+  await input.fill("");
+  await c.getByText("수식", { exact: true }).click();
+  await c.locator("math-field").click();
+  await page.keyboard.type("det(A)");
+  await expect(c.locator(".error")).toContainText("곱셈");
+  await c.locator(".error").click();
+  await expect(input).toBeFocused();
+  expect(page.workers()).toHaveLength(0);
+});

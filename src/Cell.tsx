@@ -304,7 +304,11 @@ export function NotebookCell({
           )}
           {visual ? (
             <Suspense fallback={<p>편집기 준비 중…</p>}>
-              <Visual latex={latex} change={update} locked={!!c.ref} />
+              <Visual
+                latex={latex || c.source}
+                change={update}
+                locked={!!c.ref}
+              />
             </Suspense>
           ) : (
             <textarea
