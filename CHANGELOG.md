@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.19.0 · 2026-12-19
+
+- [#67](https://github.com/SaehwanPark/gaonsem/pull/67) 특성다항식, 고유공간과 수 체계에 따른 대각화 판정을 제공한다.
+
 ## 0.18.0 · 2026-12-19
 
 - [#66](https://github.com/SaehwanPark/gaonsem/pull/66) 영공간·열공간·행공간의 기저와 차원을 표시한다.
