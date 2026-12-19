@@ -26,3 +26,16 @@ test("극한은 함수값과 좌우 방향을 구분한다", async ({ page }) =>
   await run(c);
   await expect(c.locator("h3")).toHaveText("우극한");
 });
+
+test("실수 로그의 원시함수에서 한 구간을 선택해 대입한다", async ({ page }) => {
+  const c = page.locator("article").first();
+  await c.locator(".source").fill("1/x");
+  await command(c, "integrate");
+  await run(c);
+  await expect(c.locator(".answer")).toHaveCount(2);
+  await c.locator(".answer").first().getByText("대입", { exact: true }).click();
+  const d = page.locator("article").last();
+  await d.getByLabel("대입값").fill("x=-1");
+  await run(d);
+  await expect(d.locator(".conclusion .math")).toHaveAttribute("data-tex", "0");
+});

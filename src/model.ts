@@ -19,6 +19,7 @@ export const commands = {
   factor: "인수분해",
   substitute: "대입",
   diff: "미분",
+  integrate: "부정적분",
   limit: "극한",
   gradient: "그래디언트",
   jacobian: "야코비안",
@@ -541,6 +542,7 @@ export function prepare(c: Cell) {
     throw new Diagnostic("변수를 중복 선택할 수 없습니다.", 0, 1, "vars");
   const required = [
     "diff",
+    "integrate",
     "limit",
     "solve",
     "plot",
@@ -560,7 +562,10 @@ export function prepare(c: Cell) {
     bad("식 하나를 입력하거나 방정식 풀기를 선택하세요.", "source");
   if (required && (!vars.length || vars.some((v) => !all.includes(v))))
     bad(s.op === "solve" ? "풀 변수를 선택하세요." : "변수를 선택하세요.");
-  if (["diff", "plot", "limit"].includes(s.op) && vars.length !== 1)
+  if (
+    ["diff", "plot", "integrate", "limit"].includes(s.op) &&
+    vars.length !== 1
+  )
     bad("변수 한 개를 선택하세요.");
   const tests = constraints(s);
   if (!tests.every(isCondition))
