@@ -12,7 +12,7 @@ import {
   isCondition,
   display,
 } from "./parser";
-export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.41.0";
+export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.42.0";
 export const commands = {
   exact: "정확히 계산",
   dft: "이산 푸리에·스펙트럼",
