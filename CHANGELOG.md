@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.24.0 · 2026-12-19
+
+- [#72](https://github.com/SaehwanPark/gaonsem/pull/72) 구간 이분법과 초기 벡터 뉴턴법의 근사 후보 및 종료 사유를 표시한다.
+
 ## 0.23.0 · 2026-12-19
 
 - [#71](https://github.com/SaehwanPark/gaonsem/pull/71) 다항 연립식의 실근 튜플과 자유변수를 원식에 대입해 확인한다.
