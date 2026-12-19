@@ -237,10 +237,11 @@ const cellSchema = z.strictObject({
   heatFrame: z.number().int().min(0).max(100).optional(),
   reviewCalls: z.boolean().optional(),
 });
+export const cellLimit = 200;
 const docSchema = z.strictObject({
   format: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   name: str,
-  cells: z.array(cellSchema).min(1).max(200),
+  cells: z.array(cellSchema).min(1).max(cellLimit),
 });
 export type Doc = z.infer<typeof docSchema>;
 export type Cell = z.infer<typeof cellSchema>;
@@ -335,7 +336,10 @@ function migrateSymbols(doc: Doc) {
 export function loadDocument(raw: string) {
   if (new Blob([raw]).size > byteLimit)
     throw Error("문서는 5 MB까지 열 수 있습니다.");
-  const parsed = docSchema.safeParse(JSON.parse(raw));
+  const input = JSON.parse(raw);
+  if (Array.isArray(input?.cells) && input.cells.length > cellLimit)
+    throw Error(`문서 하나에 셀을 ${cellLimit}개까지 담을 수 있습니다.`);
+  const parsed = docSchema.safeParse(input);
   if (!parsed.success) throw Error("문서 형식 또는 버전을 확인하세요.");
   const doc = parsed.data;
   if (doc.format === 1) migrateSymbols(doc);
@@ -372,7 +376,11 @@ export function loadDocument(raw: string) {
     )
       throw Error("순환 또는 잘못된 셀 연결입니다.");
     for (const use of c.uses ?? []) {
-      if (!ids.has(use.cell) && c.snapshot && !c.snapshot.stale)
+      if (
+        !ids.has(use.cell) &&
+        ((c.snapshot && !c.snapshot.stale) ||
+          doc.cells.some((p) => p.id === use.cell))
+      )
         throw Error("함수 출처를 확인하세요.");
     }
     if (
@@ -485,6 +493,7 @@ export function completed(
   result: Result,
   resultId: string,
 ) {
+  const previous = doc.cells.find((p) => p.id === id);
   const next = changed(doc, id, {});
   return {
     ...doc,
@@ -496,6 +505,62 @@ export function completed(
           snapshot: { id: resultId, version: engine, result, stale: false },
         };
       if (c.ref?.cell !== id) return c;
+      const prior = previous?.snapshot?.result;
+      const old =
+        prior && branchesOf(prior).find((r) => r.id === c.ref?.branch);
+      const value = old?.values.find((v) => v.id === c.ref?.value);
+      const updated = branchesOf(result).find((r) => r.id === c.ref?.branch);
+      const replacement = updated?.values.find(
+        (v) => v.id === value?.id && v.label === value?.label,
+      );
+      // A formula or selected data column has a stable role. Solver branches do not.
+      const single =
+        prior?.rows.length === 1 &&
+        result.rows.length === 1 &&
+        prior.kind === result.kind &&
+        old?.status === "expression" &&
+        updated?.status === "expression" &&
+        old.label === updated.label &&
+        sameConditions(old.conditions, updated.conditions) &&
+        sameDetails(updated, c) &&
+        old.values.length === 1 &&
+        updated.values.length === 1 &&
+        old.id !== "difference" &&
+        !old.region &&
+        !updated.region;
+      const column =
+        old?.sample &&
+        updated?.sample &&
+        JSON.stringify(old.sample.columns) ===
+          JSON.stringify(updated.sample.columns);
+      if (
+        !c.missing &&
+        previous &&
+        updated &&
+        replacement &&
+        (single || column)
+      ) {
+        return {
+          ...c,
+          source: replacement.source,
+          inherited: updated.conditions,
+          related: updated.details,
+          sample: updated.sample,
+          approx:
+            previous.approx ||
+            !!updated.truncated ||
+            (!!updated.sample && c.settings.op !== "exact"),
+          settings: {
+            ...c.settings,
+            original:
+              c.settings.op === "plot" && previous.settings.op === "simplify"
+                ? previous.source
+                : c.settings.original,
+          },
+          ref: { ...c.ref, result: resultId },
+        };
+      }
+      if (c.missing) return c;
       const candidates = branchesOf(result)
         .filter(
           (r) => (r.id === "difference") === (c.ref?.branch === "difference"),
@@ -503,7 +568,13 @@ export function completed(
         .flatMap((row) =>
           sameConditions(row.conditions, c.inherited) && sameDetails(row, c)
             ? row.values
-                .filter((v) => v.source === c.source)
+                .filter(
+                  (v) =>
+                    v.source === c.source &&
+                    v.label === value?.label &&
+                    row.status === old?.status &&
+                    !!row.truncated === !!old?.truncated,
+                )
                 .map((v) => ({ branch: row.id, value: v.id }))
             : [],
         );

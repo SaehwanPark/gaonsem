@@ -1,5 +1,7 @@
+import { plan, parents, type Batch } from "./recalculation";
 import {
   cell,
+  cellLimit,
   changed,
   completed,
   documentFile,
@@ -16,6 +18,7 @@ export class Notebook {
   private queue = new Queue((job, status) => this.receive(job, status));
   private state = {
     doc: documentFile(),
+    batch: undefined as Batch | undefined,
     runs: new Map<string, Run>(),
     saved: new Set<string>(),
     dirty: false,
@@ -87,8 +90,23 @@ export class Notebook {
     }
     if (status.state === "done") {
       this.replace(completed(doc, job.cell, status.result, job.id));
+    } else if (
+      ["error", "unsupported", "timeout"].includes(status.state) &&
+      doc.cells.some(
+        (c) => c.id === job.cell && c.snapshot && !c.snapshot.stale,
+      )
+    ) {
+      this.replace(changed(doc, job.cell, {}));
     }
     this.emit({ runs: new Map(this.state.runs).set(job.cell, status) });
+    const batch = this.state.batch;
+    if (
+      batch?.state === "running" &&
+      batch.request === job.id &&
+      !["running", "queued", "progress"].includes(status.state)
+    ) {
+      this.advance(batch, status.state === "done" ? "ok" : "failed");
+    }
   }
   load(doc: Doc) {
     this.previewJob = undefined;
@@ -96,6 +114,7 @@ export class Notebook {
     this.emit({
       doc,
       dirty: false,
+      batch: undefined,
       runs: new Map(),
       saved: new Set(
         doc.cells.flatMap((c) => (c.snapshot ? [c.snapshot.id] : [])),
@@ -109,18 +128,21 @@ export class Notebook {
     this.replace({ ...this.state.doc, name });
   }
   edit(c: Cell, patch: Partial<Cell>, run = false) {
-    const { doc } = this.state;
     if (Object.keys(patch).every((k) => k === "visual" || k === "heatFrame")) {
+      const { doc } = this.state;
       this.replace({
         ...doc,
         cells: doc.cells.map((x) => (x.id === c.id ? { ...x, ...patch } : x)),
       });
       return;
     }
-    this.replace(changed(doc, c.id, patch));
+    if (c.kind === "math") this.stopBatch();
+    this.replace(changed(this.state.doc, c.id, patch));
     if (run) this.run(c.id);
   }
   add(c: Cell, after?: string) {
+    if (this.state.doc.cells.length >= cellLimit) return false;
+    this.stopBatch();
     const { doc } = this.state;
     const list = [...doc.cells];
     if (
@@ -147,8 +169,10 @@ export class Notebook {
           : "textarea,math-field",
       )?.focus({ preventScroll: true });
     });
+    return true;
   }
   remove(c: Cell) {
+    this.stopBatch();
     const next = changed(this.state.doc, c.id, {});
     next.cells = next.cells
       .filter((n) => n.id !== c.id)
@@ -158,7 +182,90 @@ export class Notebook {
     if (!next.cells.length) next.cells.push(cell());
     this.replace(next);
   }
+  recalculate(changedOnly: boolean) {
+    if (
+      this.state.batch?.state === "running" ||
+      [...this.state.runs.values()].some((r) =>
+        ["queued", "running", "progress"].includes(r.state),
+      )
+    )
+      return;
+    const order = plan(this.state.doc, changedOnly);
+    const batch: Batch = {
+      state: "running",
+      order,
+      count: 0,
+      failed: [],
+      blocked: [],
+    };
+    this.emit({ batch });
+    this.next(batch);
+  }
+  private next(batch: Batch) {
+    if (this.state.batch !== batch || batch.state !== "running") return;
+    const id = batch.order[batch.count];
+    if (!id) {
+      this.emit({ batch: { ...batch, state: "done" } });
+      return;
+    }
+    const doc = this.state.doc;
+    const c = doc.cells.find((v) => v.id === id);
+    if (
+      !c ||
+      !linked(doc, c) ||
+      parents(c, doc).some(
+        (p) => batch.failed.includes(p) || batch.blocked.includes(p),
+      )
+    ) {
+      this.emit({
+        runs: new Map(this.state.runs).set(id, {
+          state: "error",
+          message: "선행 셀 실패 또는 출처 재선택 필요",
+        }),
+      });
+      this.advance(batch, "blocked");
+      return;
+    }
+    const request = crypto.randomUUID();
+    try {
+      const input = prepare(c, doc);
+      this.emit({ batch: { ...batch, request } });
+      this.queue.push({
+        cell: id,
+        rev: c.rev,
+        id: request,
+        input,
+        root: new URL("./runtime/", document.baseURI).href,
+      });
+    } catch (e) {
+      if (c.snapshot && !c.snapshot.stale) this.replace(changed(doc, id, {}));
+      this.emit({
+        runs: new Map(this.state.runs).set(id, {
+          state: "error",
+          message: e instanceof Error ? e.message : "입력을 확인하세요.",
+        }),
+      });
+      this.advance(batch, "failed");
+    }
+  }
+  private advance(batch: Batch, outcome: "ok" | "failed" | "blocked") {
+    const id = batch.order[batch.count];
+    const updated = { ...batch, count: batch.count + 1, request: undefined };
+    if (outcome !== "ok") updated[outcome] = [...batch[outcome], id];
+    this.emit({ batch: updated });
+    queueMicrotask(() => this.next(updated));
+  }
+  stopBatch() {
+    const batch = this.state.batch;
+    if (batch?.state !== "running") {
+      if (batch) this.emit({ batch: undefined });
+      return;
+    }
+    this.emit({ batch: { ...batch, state: "cancelled" } });
+    if (batch.request) this.queue.cancel(batch.order[batch.count]);
+  }
   run(id: string) {
+    this.stopBatch();
     const { doc } = this.state;
     const c = doc.cells.find((x) => x.id === id);
     if (!c || !linked(doc, c)) return;
@@ -177,6 +284,7 @@ export class Notebook {
     });
   }
   cancel(id: string) {
-    this.queue.cancel(id);
+    if (this.state.batch?.state === "running") this.stopBatch();
+    else this.queue.cancel(id);
   }
 }
