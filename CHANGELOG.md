@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.13.0 · 2026-12-19
+
+- [#61](https://github.com/SaehwanPark/gaonsem/pull/61) 반복 적분에서 순서와 변수 경계를 편집하고 중간 결과를 확인한다.
+
 ## 0.12.0 · 2026-12-19
 
 - [#60](https://github.com/SaehwanPark/gaonsem/pull/60) 수치적분에서 목표 오차, 평가 예산과 실제 오차 추정치를 제공한다.

@@ -11,7 +11,7 @@ import {
   isCondition,
   display,
 } from "./parser";
-export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.12.0";
+export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.13.0";
 export const commands = {
   exact: "정확히 계산",
   simplify: "단순화",
@@ -21,6 +21,7 @@ export const commands = {
   diff: "미분",
   integrate: "부정적분",
   definite: "정적분",
+  multiple: "반복 적분",
   limit: "극한",
   gradient: "그래디언트",
   jacobian: "야코비안",
