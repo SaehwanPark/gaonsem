@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.34.0 · 2026-12-19
+
+- [#82](https://github.com/SaehwanPark/gaonsem/pull/82) 이항·포아송·정규·지수·t·카이제곱·F 분포의 질량 또는 밀도, 누적·꼬리확률과 분위수를 계산합니다.
+
 ## 0.33.0 · 2026-12-19
 
 - [#81](https://github.com/SaehwanPark/gaonsem/pull/81) CSV·탭 자료를 브라우저에서 미리 보고 선택한 열을 행렬과 산점도에 연결합니다.
