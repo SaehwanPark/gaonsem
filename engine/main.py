@@ -24,6 +24,7 @@ from .decompose import decompose, svd_report
 from .demand import statics
 from .dft import spectrum
 from .distributions import distribution
+from .field import field_plot
 from .fourier import fourier
 from .heat import heat
 from .inference import hypothesis
@@ -78,6 +79,8 @@ def differentiate(f, x, order, guards, proof):
 
 
 def calculate(data, progress=None):
+  if data["op"] in ("contour",):
+    return field_plot(data)
   if data["op"] == "laplace":
     return laplace(data)
   if data["op"] == "phase":

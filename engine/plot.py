@@ -7,6 +7,9 @@ from .core import OddPower, Reader, Unsupported, latex, result, row, substitute,
 
 
 def evaluator(expr, x):
+  if isinstance(x, tuple) and expr in x:
+    index = x.index(expr)
+    return lambda pair: pair[index]
   if expr == x:
     return lambda t: t
   if not expr.free_symbols:

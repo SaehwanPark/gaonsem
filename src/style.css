@@ -1080,3 +1080,36 @@ dialog p {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+.contour > svg {
+  display: block;
+  width: min(100%, 600px);
+  height: auto;
+  margin: 0 auto;
+  cursor: crosshair;
+}
+.contour .legend {
+  flex-wrap: wrap;
+}
+.contour .legend button {
+  border: 1px solid currentColor;
+  border-radius: 16px;
+  font-size: 13px;
+}
+.contour .legend button[aria-pressed="false"] {
+  opacity: 0.65;
+  text-decoration: line-through;
+}
+.contour output,
+.contour small {
+  display: block;
+  margin-top: 6px;
+}
+.contour fieldset.legend {
+  min-width: 0;
+  border: 0;
+  padding: 6px 0 10px;
+  margin: 0;
+}
+.contour .line {
+  flex-wrap: wrap;
+}

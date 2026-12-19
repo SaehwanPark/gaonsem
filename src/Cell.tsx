@@ -125,10 +125,15 @@ export function NotebookCell({
   const last = useRef("");
   const { latex, all, error } = analyze(c, doc);
   if (latex) last.current = latex;
-  const selected = s.vars.length ? s.vars : all.length === 1 ? all : [];
+  const selected = s.vars.length
+    ? s.vars
+    : all.length === 1 || (s.op === "contour" && all.length === 2)
+      ? all
+      : [];
   const hasVars = [
     "diff",
     "sweep",
+    "contour",
     "integrate",
     "definite",
     "taylor",
@@ -556,6 +561,26 @@ export function NotebookCell({
                   반복 표 만들기
                 </button>
               )}
+            {optimizing(s.op) && all.length === 2 && (
+              <button
+                type="button"
+                onClick={() =>
+                  add({
+                    ...cell(c.source, {
+                      ...s,
+                      op: "contour",
+                      options: {
+                        extremum: s.op === "minimize" ? "최소점" : "최대점",
+                      },
+                    }),
+                    uses: c.uses,
+                    copiedFrom: c.id,
+                  })
+                }
+              >
+                최적점과 등고선
+              </button>
+            )}
             {hasVars && !!all.length && (
               <div data-field="vars" className="line variables">
                 <small>
@@ -578,6 +603,7 @@ export function NotebookCell({
                         vars: [
                           "root",
                           "inequality",
+                          "contour",
                           "solve",
                           "jacobian",
                           "gradient",
@@ -694,7 +720,7 @@ export function NotebookCell({
               가정{s.assume && !assume ? " 있음" : ""}
             </button>
           </div>
-          {optimizing(s.op) && (
+          {(optimizing(s.op) || s.op === "contour") && (
             <label className="wide">
               제약
               <input

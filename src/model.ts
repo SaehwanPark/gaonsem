@@ -13,9 +13,10 @@ import {
   isCondition,
   display,
 } from "./parser";
-export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.47.0";
+export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.48.0";
 export const commands = {
   exact: "정확히 계산",
+  contour: "등고선·영역",
   sweep: "매개변수 반복 표",
   define: "함수 정의",
   heat: "막대 열방정식",
@@ -156,7 +157,35 @@ const plane = z.strictObject({
     .max(100),
 });
 export type Plane = z.infer<typeof plane>;
+const field = z
+  .strictObject({
+    axes: z.tuple([str, str]),
+    range: quad.refine(([a, b, c, d]) => a < b && c < d),
+    n: z.number().int().min(8).max(80),
+    hasHeight: z.boolean().optional(),
+    heights: z.array(z.array(finite.nullable()).max(81)).max(81),
+    blocked: z.array(z.number().int().min(0).max(6399)).max(6400),
+    layers: z
+      .array(
+        z.strictObject({
+          label: str,
+          kind: z.enum(["open", "closed", "level", "equation"]),
+          segments: z.array(quad).max(30000),
+        }),
+      )
+      .max(20),
+    region: z.array(z.array(pair).min(3).max(20)).max(6400),
+    markers: z.array(z.strictObject({ label: str, at: pair })).max(10),
+  })
+  .refine(
+    (f) =>
+      f.heights.length === f.n + 1 &&
+      f.heights.every((r) => r.length === f.n + 1) &&
+      f.blocked.every((i) => i < f.n * f.n),
+  );
+export type FieldPlot = z.infer<typeof field>;
 export const resultSchema = z.strictObject({
+  field: field.optional(),
   kind: z.enum(["expression", "solution", "numeric", "plot", "optimization"]),
   title: str,
   rows: z.array(row).min(1),
@@ -692,7 +721,9 @@ export function optimizing(op: Op) {
   return op === "minimize" || op === "maximize";
 }
 function constraints(s: Settings) {
-  return optimizing(s.op) ? splitList(s.constraints, "constraints") : [];
+  return optimizing(s.op) || s.op === "contour"
+    ? splitList(s.constraints, "constraints")
+    : [];
 }
 export function graphNumber(s: string) {
   if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d{1,3}|\/\d+)?$/i.test(s.trim()))
@@ -769,11 +800,16 @@ export function prepare(c: Cell, doc?: Doc) {
   const es = expressions(c, doc);
   const s = c.settings;
   const all = symbols(c, es);
-  const vars = s.vars.length ? s.vars : all.length === 1 ? all : [];
+  const vars = s.vars.length
+    ? s.vars
+    : all.length === 1 || (s.op === "contour" && all.length === 2)
+      ? all
+      : [];
   if (new Set(vars).size !== vars.length)
     throw new Diagnostic("변수를 중복 선택할 수 없습니다.", 0, 1, "vars");
   const required = [
     "diff",
+    "contour",
     "sweep",
     "integrate",
     "definite",
@@ -835,6 +871,10 @@ export function prepare(c: Cell, doc?: Doc) {
       bad("식 또는 등식을 입력하세요.", "source");
     if (es.length !== vars.length)
       bad("식의 개수와 같은 수의 변수를 선택하세요.");
+  } else if (s.op === "contour") {
+    if (vars.length !== 2) bad("두 축 변수를 차례로 선택하세요.");
+    if (es.filter((e) => !isCondition(e)).length > 1)
+      bad("높이 함수 하나와 경계 조건을 입력하세요.", "source");
   } else if (s.op === "inequality") {
     if (!es.every(isCondition)) bad("부등식이나 등식을 입력하세요.", "source");
   } else if (s.op === "solve") {

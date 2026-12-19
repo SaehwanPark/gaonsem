@@ -1,3 +1,4 @@
+import { Contour } from "./Contour";
 import { HeatMap } from "./HeatMap";
 import { PlanePlot } from "./PlanePlot";
 import { SeriesChart } from "./SeriesChart";
@@ -279,6 +280,7 @@ export function ResultView({
           )}
         </div>
       ))}
+      {result.field && <Contour key={snap.id} field={result.field} />}
       {result.heat && (
         <HeatMap
           key={snap.id}
