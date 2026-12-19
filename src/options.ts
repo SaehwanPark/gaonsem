@@ -530,6 +530,12 @@ const fields: Record<string, Field[]> = {
     },
   ],
   ivp: [
+    {
+      key: "reference",
+      label: "기호해 비교",
+      initial: "사용 안 함",
+      choices: ["사용 안 함", "선형 동차계"],
+    },
     { key: "time", label: "독립변수", initial: "t", raw: true },
     { key: "states", label: "상태 순서", initial: "y", raw: true },
     { key: "boundary", label: "초기 조건", initial: "y(0)=1", raw: true },
@@ -641,6 +647,24 @@ const fields: Record<string, Field[]> = {
   taylor: [
     { key: "center", label: "전개점", initial: "0" },
     { key: "degree", label: "최고차수", initial: "3" },
+    {
+      key: "comparison",
+      label: "원함수 비교",
+      initial: "사용 안 함",
+      choices: ["사용 안 함", "구간 지정"],
+    },
+    {
+      key: "left",
+      label: "비교 시작",
+      initial: "0",
+      when: ["comparison", "구간 지정"],
+    },
+    {
+      key: "right",
+      label: "비교 끝",
+      initial: "1",
+      when: ["comparison", "구간 지정"],
+    },
   ],
   limit: [
     { key: "point", label: "접근점", initial: "0", endpoint: true },
@@ -664,7 +688,11 @@ export const optionSummary = (op: string, options: Record<string, string>) =>
     .filter((f) => !f.optional || (options[f.key] ?? f.initial).trim())
     .map((f) => f.label + " " + (options[f.key] ?? f.initial))
     .join(" · ");
-export function optionValues(op: string, options: Record<string, string>) {
+export function optionValues(
+  op: string,
+  options: Record<string, string>,
+  scope?: { known: Set<string>; resolve: (e: Expr) => Expr },
+) {
   const values: Record<string, Expr | string> = {};
   for (const f of parameters(op, options)) {
     const raw = (options[f.key] ?? f.initial).trim();
@@ -685,7 +713,17 @@ export function optionValues(op: string, options: Record<string, string>) {
     } else if (f.endpoint && /^[+-]?(?:∞|inf|\\infty)$/.test(raw)) {
       values[f.key] = raw.startsWith("-") ? "-inf" : "inf";
     } else {
-      const e = parse(raw, f.key);
+      const parsed = parse(raw, f.key, undefined, scope?.known);
+      let e = parsed;
+      if (scope) {
+        try {
+          e = scope.resolve(parsed);
+        } catch (error) {
+          if (error instanceof Diagnostic)
+            throw new Diagnostic(error.message, error.start, error.end, f.key);
+          throw error;
+        }
+      }
       if (f.matrix && e.op !== "matrix")
         throw new Diagnostic(
           f.label + "에 행렬을 입력하세요.",

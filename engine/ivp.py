@@ -70,6 +70,34 @@ def trajectory(fs, t, xs, initial, start, end, count, tol):
   return rows, "종료 시각 도달", work
 
 
+def compare_linear(fs, t, xs, initial, start, rows):
+  """Check the exact state transition before comparing RK samples."""
+  functions = s.Matrix(fs)
+  matrix = functions.jacobian(xs)
+  if len(xs) > 2 or matrix.free_symbols or functions != matrix * s.Matrix(xs):
+    raise Unsupported("기호해 비교는 최대 두 상태의 상수계수 선형 동차계에서 지원합니다.")
+  origin = s.Matrix(initial)
+  exact = ((matrix * (t - start)).exp() * origin).applyfunc(s.simplify)
+  if (
+    not (exact.diff(t) - matrix * exact).applyfunc(s.simplify).is_zero_matrix
+    or not (exact.subs(t, start) - origin).applyfunc(s.simplify).is_zero_matrix
+  ):
+    raise Unsupported("기호해의 잔차 또는 초기값을 검증하지 못했습니다.")
+  evaluators = [compile_real(expr, [t]) for expr in exact]
+  error, compared = [], []
+  for sample in rows:
+    values = [float(fn([mp.mpf(sample[0])])) for fn in evaluators]
+    error.append([sample[0], *[abs(a - b) for a, b in zip(values, sample[1:], strict=True)]])
+    compared.append([*sample, *values])
+  peak = max(max(row[1:]) for row in error)
+  note = f"행렬지수 기호해의 초기값과 방정식 잔차를 검산했습니다. 출력 표본에서 상태별 최대 절대 차이 중 최댓값은 {peak:.4g}입니다. 표본은 배정밀도로 비교합니다."
+  return (
+    compared,
+    note,
+    {"labels": [str(t), *["절대 차이 " + str(x) for x in xs]], "rows": error},
+  )
+
+
 def ivp(data):
   t, xs, fs = system(data)
   opts = data["options"]
@@ -96,11 +124,15 @@ def ivp(data):
     )
     last = rows[-1]
     title = "초기값 수치해" if len(rows) == n + 1 else "수치해 중단"
-    return result(
-      title,
-      [approximate_row(why + " · 마지막 유효 시각 " + str(last[0]), mp.matrix(last[1:]))],
-      [
-        f"4차 룽게–쿠타 단계 이분 · 내부 시도 {steps}회, 출력 {len(rows)}개 · 국소 오차 추정이며 전역 오차는 미확인입니다."
-      ],
-      chart={"labels": list(map(str, [t, *xs])), "rows": rows},
-    )
+    summary = approximate_row(why + " · 마지막 유효 시각 " + str(last[0]), mp.matrix(last[1:]))
+    proof = [
+      f"4차 룽게–쿠타 단계 이분 · 내부 시도 {steps}회, 출력 {len(rows)}개 · 국소 오차 추정이며 전역 오차는 미확인입니다."
+    ]
+    labels = list(map(str, [t, *xs]))
+    compare = {}
+    if opts.get("reference") == "선형 동차계":
+      rows, note, errors = compare_linear(fs, t, xs, [initial[str(x)] for x in xs], start, rows)
+      proof.append(note)
+      labels.extend("기호해 " + str(x) for x in xs)
+      compare["charts"] = [errors]
+    return result(title, [summary], proof, chart={"labels": labels, "rows": rows}, **compare)

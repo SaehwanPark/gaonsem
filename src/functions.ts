@@ -56,6 +56,16 @@ export function dependencies(c: Cell, doc: Doc): References {
   }
   const sources = [identity(c)?.body ?? c.source];
   if (c.settings.op === "substitute") sources.push(c.settings.bindings);
+  if (c.settings.op === "contour")
+    for (const key of ["bounds", "resolution", "levels", "marker"])
+      sources.push(c.settings.options[key] ?? "");
+  if (
+    c.settings.op === "ode" ||
+    c.settings.op === "ivp" ||
+    (c.settings.op === "laplace" &&
+      c.settings.options.direction === "초기값 문제")
+  )
+    sources.push(c.settings.options.boundary ?? "");
   const found = new Map<string, string>();
   for (const raw of sources) {
     for (const m of raw.matchAll(

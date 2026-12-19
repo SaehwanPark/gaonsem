@@ -871,6 +871,7 @@ export function prepare(c: Cell, doc?: Doc) {
           "boundary",
           false,
           context,
+          functionScope(c, doc),
         )
       : [];
   if (context) {
@@ -994,7 +995,11 @@ export function prepare(c: Cell, doc?: Doc) {
     context,
     system: s.system,
     op: s.op,
-    options: optionValues(s.op, s.options),
+    options: optionValues(
+      s.op,
+      s.options,
+      s.op === "contour" ? functionScope(c, doc) : undefined,
+    ),
     vars,
     assume,
     inherited,

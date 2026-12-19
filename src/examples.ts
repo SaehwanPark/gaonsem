@@ -1,5 +1,5 @@
 import { matrix, vector } from "./shapes";
-import { cell, type Settings } from "./model";
+import { cell, loadDocument, type Settings } from "./model";
 export type Example = {
   title: string;
   source: string;
@@ -171,4 +171,37 @@ export const examples: Example[] = [
 ];
 export function sample(e: Example) {
   return cell(e.source, e.options);
+}
+
+// Loading a packaged lesson follows the same validation path as a user file.
+// The worker is started only by the user's calculation command.
+const files = import.meta.glob<string>("./lessons/*.gaonsem.json", {
+  eager: true,
+  query: "?raw",
+  import: "default",
+});
+export const lessons = [
+  {
+    key: "demand",
+    title: "경제학 · 예산과 수요",
+    description: "소득과 가격을 바꿔 예산선과 자기 가격탄력성을 확인합니다.",
+  },
+  {
+    key: "ols",
+    title: "계량경제학 · 회귀 잔차",
+    description: "표의 관측값을 수정해 산점도와 회귀계수, 잔차를 비교합니다.",
+  },
+  {
+    key: "log",
+    title: "수학 · 테일러 다항식",
+    description: "전개 차수를 높여 로그함수의 근사와 원식의 정적분을 살핍니다.",
+  },
+  {
+    key: "oscillator",
+    title: "공학 · 감쇠진동",
+    description: "초기 변위를 바꿔 기호해와 수치해의 차이를 읽습니다.",
+  },
+] as const;
+export function openLesson(key: (typeof lessons)[number]["key"]) {
+  return loadDocument(files["./lessons/" + key + ".gaonsem.json"]);
 }

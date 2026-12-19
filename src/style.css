@@ -119,6 +119,11 @@ textarea {
   display: block;
   resize: vertical;
 }
+textarea[aria-label="설명"] {
+  field-sizing: content;
+  min-height: 4.5em;
+  max-height: 45vh;
+}
 input[type="number"] {
   width: 76px;
 }
@@ -626,6 +631,21 @@ ul {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 13px;
 }
+.cards.lessons {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  margin-bottom: 26px;
+}
+.lessons .example {
+  background: #f5f8ff;
+  border-color: #dae3ff;
+}
+.lessons .example:hover {
+  border-color: var(--blue);
+}
+.lessons .example span,
+.lessons .example svg {
+  color: var(--blue);
+}
 .example {
   background: white;
   border: 1px solid var(--line);
@@ -983,6 +1003,7 @@ dialog p {
 }
 
 .series {
+  container-type: inline-size;
   overflow-x: auto;
   padding-block: 1rem;
 }
@@ -990,10 +1011,28 @@ dialog p {
   display: block;
   width: 100%;
   height: auto;
-  min-width: 460px;
-  font: 12px system-ui;
+  font: 13px system-ui;
   fill: currentColor;
   cursor: crosshair;
+}
+.series table {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@container (max-width: 520px) {
+  .series svg {
+    font-size: 19px;
+  }
+  .series > table {
+    display: flex;
+  }
+  .series > table :is(thead, tbody) {
+    flex: 1;
+  }
+  .series > table tr {
+    display: flex;
+    flex-direction: column;
+  }
 }
 .series input[type="range"] {
   width: 100%;

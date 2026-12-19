@@ -47,3 +47,26 @@ def test_bound_index_and_endpoints():
   assert [r["status"] for r in series(power, 0)["rows"]] == ["expression", "limit", "limit"]
   harmonic = series({"op": "/", "args": [power, k], "value": ""})
   assert [r["status"] for r in harmonic["rows"]] == ["expression", "expression", "limit"]
+
+
+def test_taylor_comparison_checks_the_whole_interval():
+  import math
+
+  import pytest
+
+  from engine.core import Unsupported
+
+  options = {
+    "center": number(0),
+    "degree": number(5),
+    "comparison": "구간 지정",
+    "left": number(0),
+    "right": number(1),
+  }
+  log = s.log(1 + x)
+  guards = [("domain", x + 1 > 0)]
+  r = taylor(log, x, guards, options)
+  assert r["chart"]["rows"][-1] == pytest.approx([1, math.log(2), 47 / 60])
+  assert "chart" not in taylor(log, x, guards, dict(options, left=number(-1)))
+  with pytest.raises(Unsupported):
+    taylor(log, x, guards, dict(options, left=number(2)))

@@ -31,7 +31,13 @@ import {
   loadDocument,
 } from "./model";
 import { CopyDialog, download, ExportDialog, type Selection } from "./export";
-import { examples, sample, type Example } from "./examples";
+import {
+  examples,
+  lessons,
+  openLesson,
+  sample,
+  type Example,
+} from "./examples";
 import { MathText, Modal } from "./shared";
 import { tex } from "./parser";
 import { expressions } from "./model";
@@ -390,6 +396,37 @@ function App() {
       </div>
       {modal === "examples" ? (
         <Modal title="예제 모음" close={close}>
+          <h3>과목별 문서</h3>
+          <p>
+            저장된 결과와 함께 새 문서를 엽니다. 입력을 바꾸고 일괄 재계산해
+            보세요.
+          </p>
+          <div className="cards lessons">
+            {lessons.map((lesson) => (
+              <button
+                key={lesson.key}
+                type="button"
+                className="example"
+                onClick={() => {
+                  if (!confirmReplace()) return;
+                  const next = openLesson(lesson.key);
+                  close();
+                  book.load(next);
+                  announce("저장된 예제 결과를 불러왔습니다.");
+                  requestAnimationFrame(() =>
+                    window.scrollTo({ top: 0, behavior: "instant" }),
+                  );
+                }}
+              >
+                <span>
+                  {lesson.title}
+                  <BookOpen />
+                </span>
+                <small>{lesson.description}</small>
+              </button>
+            ))}
+          </div>
+          <h3>계산 셀</h3>
           <p>예제를 선택하면 현재 문서에 계산 셀을 추가합니다.</p>
           <div className="cards">
             {examples.map((e) => (

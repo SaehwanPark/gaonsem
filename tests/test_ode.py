@@ -99,3 +99,26 @@ def test_bellman_boundary_and_policy():
       bellman(
         s.Matrix([1, 2]), [], dict(opts, transition=node("matrix", *map(num, probs), value="2"))
       )
+
+
+def test_linear_comparison_validates_equation_and_both_states():
+  import math
+
+  import pytest
+  import sympy as s
+
+  from engine.core import Unsupported
+  from engine.ivp import compare_linear
+
+  t, y, v = s.symbols("t y v", real=True)
+  rows = [[1, 2, 0], [2, 0, 0]]
+  compared, note, error = compare_linear([v, -2 * v - 5 * y], t, [y, v], [2, 0], s.S.One, rows)
+  assert rows == [[1, 2, 0], [2, 0, 0]]
+  assert compared[0] == [1, 2, 0, 2, 0]
+  assert compared[1][3:] == pytest.approx(
+    [(2 * math.cos(2) + math.sin(2)) / math.e, -5 * math.sin(2) / math.e]
+  )
+  assert error["rows"][1][1:] == list(map(abs, compared[1][3:])) and "잔차" in note
+  for f in (y**2, t * y, y + 1):
+    with pytest.raises(Unsupported):
+      compare_linear([f], t, [y], [1], 0, [[0, 1]])
