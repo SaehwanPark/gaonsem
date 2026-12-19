@@ -96,7 +96,26 @@ for (const f of funcs) aliases.set("\\" + f, f);
 const tokenRe =
   /\\(?:begin|end)\{(?:p|b)?matrix\}|\\\\|\\mathrm\{[ei]\}|\\exponentialE|\\operatorname\{[a-zA-Z]+\}|[a-zA-Z]{2,}(?=\s*(?:\\left\s*)?\()|\s+|\\(?:left|right|,|;|!|quad| )|\\mathbb\{Z\}|\\[a-zA-Z]+|\\\||\d+(?:\.\d+)?|\.\d+|sqrt|sin|cos|exp|abs|log|ln|lambda|alpha|beta|gamma|theta|<=|>=|!=|\|\||./gsu;
 type Token = { text: string; start: number; end: number };
-function tokenize(s: string) {
+export function reservedFunction(name: string) {
+  return (
+    funcs.includes(name) ||
+    greek.includes(name) ||
+    aliases.has(name) ||
+    [
+      "frac",
+      "in",
+      "pi",
+      "det",
+      "sec",
+      "csc",
+      "cot",
+      "arcsin",
+      "arccos",
+      "arctan",
+    ].includes(name)
+  );
+}
+function tokenize(s: string, declared?: ReadonlySet<string>) {
   if (s.length > 4096)
     throw new Diagnostic("한 수식은 4096자까지 입력할 수 있습니다.", 4096);
   const tokens: Token[] = [];
@@ -110,6 +129,7 @@ function tokenize(s: string) {
     const name = text.replace(/^\\/, "");
     if (
       /^[a-zA-Z]{2,}$/.test(name) &&
+      !declared?.has(name) &&
       !funcs.includes(name) &&
       !greek.includes(name) &&
       !["frac", "in"].includes(name) &&
@@ -169,9 +189,10 @@ export function parse(
   source: string,
   field = "source",
   dynamics?: Dynamics,
+  declared?: ReadonlySet<string>,
 ): Expr {
   try {
-    return read(source, dynamics);
+    return read(source, dynamics, declared);
   } catch (e) {
     if (e instanceof Diagnostic)
       throw new Diagnostic(e.message, e.start, e.end, field);
@@ -180,8 +201,12 @@ export function parse(
     throw e;
   }
 }
-function read(source: string, dynamics?: Dynamics) {
-  const tokens = tokenize(source);
+function read(
+  source: string,
+  dynamics?: Dynamics,
+  declared?: ReadonlySet<string>,
+) {
+  const tokens = tokenize(source, declared);
   let i = 0;
   const delimiters: string[] = [];
   const peek = () => tokens[i].text;
@@ -263,6 +288,18 @@ function read(source: string, dynamics?: Dynamics) {
       return order
         ? node("prime", [call], start, call.end, String(order))
         : call;
+    }
+    if (declared?.has(t) && tokens[i + 1]?.text === "(") {
+      take();
+      take();
+      const args: Expr[] = [];
+      if (peek() !== ")") {
+        do {
+          args.push(sum());
+        } while (eat(","));
+      }
+      expect(")");
+      return node("invoke", args, start, tokens[i - 1].end, t);
     }
     if (symbol(t)) {
       take();
@@ -362,6 +399,7 @@ function read(source: string, dynamics?: Dynamics) {
       } else if (
         constant(t) ||
         symbol(t) ||
+        declared?.has(t) ||
         funcs.includes(t) ||
         ["(", "frac", "["].includes(t) ||
         (["‖", "|"].includes(t) && !delimiters.includes(t))
@@ -454,6 +492,13 @@ export function tex(e: Expr, parent = 0): string {
       return value === "pi" ? "\\pi " : "\\mathrm{e}";
     case "num":
       return value;
+    case "invoke":
+      return (
+        (value.length === 1 ? value : "\\operatorname{" + value + "}") +
+        "\\left(" +
+        e.args.map((arg) => tex(arg)).join(",") +
+        "\\right)"
+      );
     case "call":
       return value + "\\left(" + tex(a) + "\\right)";
     case "prime":

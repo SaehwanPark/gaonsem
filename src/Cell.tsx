@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import {
   type Cell,
+  type Doc,
   type Graph,
   type Settings,
   type Row,
@@ -34,6 +35,7 @@ import { ResultView } from "./Result";
 import type { Selection } from "./export";
 const Visual = lazy(() => import("./Visual"));
 type Props = {
+  doc: Doc;
   c: Cell;
   number: string;
   status?: Run;
@@ -49,14 +51,14 @@ type Props = {
   add: (newCell: Cell) => void;
   copy: (s: Selection) => void;
 };
-export function analyze(c: Cell) {
+export function analyze(c: Cell, doc?: Doc) {
   let latex = "",
     all: string[] = [];
   try {
-    const es = expressions(c);
+    const es = expressions(c, doc);
     latex = es.map((e) => tex(e)).join(",\\quad ");
     all = symbols(c, es);
-    prepare(c);
+    prepare(c, doc);
     return { latex, all };
   } catch (e) {
     return {
@@ -87,6 +89,7 @@ function message(run?: Run) {
 }
 export function NotebookCell({
   c,
+  doc,
   number,
   status,
   saved,
@@ -117,7 +120,7 @@ export function NotebookCell({
   const [assume, setAssume] = useState(!!s.assume);
   const source = useRef<HTMLTextAreaElement>(null);
   const last = useRef("");
-  const { latex, all, error } = analyze(c);
+  const { latex, all, error } = analyze(c, doc);
   if (latex) last.current = latex;
   const selected = s.vars.length ? s.vars : all.length === 1 ? all : [];
   const hasVars = [
@@ -201,7 +204,12 @@ export function NotebookCell({
     add(follow(c, r, v, op, approx));
   }
   const math = c.kind === "math";
-  const visual = s.op !== "data" && c.visual && !/\n/.test(c.source);
+  const visual =
+    s.op !== "data" &&
+    s.op !== "define" &&
+    !c.uses?.length &&
+    c.visual &&
+    !/\n/.test(c.source);
   return (
     <article
       id={c.id}
@@ -249,7 +257,7 @@ export function NotebookCell({
           {c.approx && <small>근사 입력 · 정확도 미확인</small>}
         </div>
         <div className="line">
-          {math && s.op !== "data" && (
+          {math && s.op !== "data" && s.op !== "define" && !c.uses?.length && (
             <div className="tabs">
               <button
                 type="button"
@@ -345,6 +353,16 @@ export function NotebookCell({
               )}
             </div>
           )}
+          {c.uses?.length ? (
+            <div className="line">
+              <small>사용한 함수</small>
+              {c.uses.map((u) => (
+                <a key={u.name} href={"#" + u.cell}>
+                  {u.name}
+                </a>
+              ))}
+            </div>
+          ) : null}
           {c.reviewCalls && (
             <button
               type="button"
@@ -373,17 +391,19 @@ export function NotebookCell({
               value={c.source}
               onChange={(e) => update(e.target.value)}
               placeholder={
-                s.op === "data"
-                  ? "x,y\n1,2\n2,4\n3,6"
-                  : s.op === "moments"
-                    ? "기댓값을 구할 식 g(x) 예) x"
-                    : s.op === "distribution"
-                      ? s.options.measure === "분위수"
-                        ? "누적확률 예) 0.975"
-                        : "평가할 값 예) 0"
-                      : s.op === "bellman"
-                        ? "보상 행렬 · 상태 행 × 행동 열  예) [2]"
-                        : "수식을 입력하세요.  예) (x^2-1)/(x-1)"
+                s.op === "define"
+                  ? "함수 이름과 인수 예) f(x)=x^2+1"
+                  : s.op === "data"
+                    ? "x,y\n1,2\n2,4\n3,6"
+                    : s.op === "moments"
+                      ? "기댓값을 구할 식 g(x) 예) x"
+                      : s.op === "distribution"
+                        ? s.options.measure === "분위수"
+                          ? "누적확률 예) 0.975"
+                          : "평가할 값 예) 0"
+                        : s.op === "bellman"
+                          ? "보상 행렬 · 상태 행 × 행동 열  예) [2]"
+                          : "수식을 입력하세요.  예) (x^2-1)/(x-1)"
               }
             />
           )}

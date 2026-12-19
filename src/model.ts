@@ -1,3 +1,4 @@
+import { functionScope, dependencies } from "./functions";
 import { dataResult } from "./dataset";
 import { dynamics, optionValues } from "./options";
 import { conflict } from "./assumptions";
@@ -15,6 +16,7 @@ import {
 export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.44.0";
 export const commands = {
   exact: "정확히 계산",
+  define: "함수 정의",
   heat: "막대 열방정식",
   control: "전달함수·보드 선도",
   dft: "이산 푸리에·스펙트럼",
@@ -220,6 +222,12 @@ const cellSchema = z.strictObject({
   related: z.array(value).optional(),
   sample: sample.optional(),
   ref: ref.optional(),
+  uses: z
+    .array(
+      z.strictObject({ name: z.string().regex(/^[a-zA-Z]{1,16}$/), cell: id }),
+    )
+    .max(200)
+    .optional(),
   missing: z.boolean().optional(),
   snapshot: snapshot.optional(),
   approx: z.boolean(),
@@ -361,6 +369,16 @@ export function loadDocument(raw: string) {
         !doc.cells.some((s) => s.id === c.ref?.cell && s.kind === "math"))
     )
       throw Error("순환 또는 잘못된 셀 연결입니다.");
+    for (const use of c.uses ?? []) {
+      if (!ids.has(use.cell) && c.snapshot && !c.snapshot.stale)
+        throw Error("함수 출처를 확인하세요.");
+    }
+    if (
+      c.snapshot &&
+      !c.snapshot.stale &&
+      JSON.stringify(dependencies(c, doc)) !== JSON.stringify(c.uses ?? [])
+    )
+      throw Error("함수 연결을 확인하세요.");
     ids.add(c.id);
     if (c.snapshot) {
       if (resultIds.has(c.snapshot.id)) throw Error("결과 ID가 중복됩니다.");
@@ -437,12 +455,22 @@ function sameConditions(a: Cell["inherited"], b: Cell["inherited"]) {
 }
 export function changed(doc: Doc, id: string, patch: Partial<Cell>) {
   const invalid = new Set([id]);
-  const cells = doc.cells.map((c) => {
-    if (c.ref && invalid.has(c.ref.cell)) invalid.add(c.id);
+  const draft = {
+    ...doc,
+    cells: doc.cells.map((c) => (id === c.id ? { ...c, ...patch } : c)),
+  };
+  const cells = draft.cells.map((c) => {
+    const uses = dependencies(c, draft);
+    if (
+      (c.ref && invalid.has(c.ref.cell)) ||
+      uses.some((u) => invalid.has(u.cell)) ||
+      JSON.stringify(uses) !== JSON.stringify(c.uses ?? [])
+    )
+      invalid.add(c.id);
     if (!invalid.has(c.id)) return c;
     return {
       ...c,
-      ...(id === c.id ? patch : {}),
+      uses: uses.length ? uses : undefined,
       rev: c.rev + 1,
       snapshot: c.snapshot && { ...c.snapshot, stale: true },
     };
@@ -535,6 +563,7 @@ function splitList(
   field: string,
   complex = false,
   context?: ReturnType<typeof dynamics>,
+  scope?: ReturnType<typeof functionScope>,
 ) {
   const list: Expr[] = [];
   if (!s.trim()) return list;
@@ -548,7 +577,8 @@ function splitList(
       (!brackets && s[i - 1] !== "\\" && ",;\n".includes(s[i]))
     ) {
       try {
-        const expr = parse(s.slice(offset, i), field, context);
+        const raw = parse(s.slice(offset, i), field, context, scope?.known);
+        const expr = scope ? scope.resolve(raw) : raw;
         list.push(...items(complex ? imaginary(expr) : expr));
       } catch (e) {
         if (e instanceof Diagnostic)
@@ -565,13 +595,14 @@ function splitList(
   }
   return list;
 }
-export function expressions(c: Cell) {
-  if (c.settings.op === "data") return [];
+export function expressions(c: Cell, doc?: Doc) {
+  if (c.settings.op === "data" || c.settings.op === "define") return [];
   const es = splitList(
     c.source,
     "source",
     c.settings.system === "complex",
     dynamics(c.settings.op, c.settings.options),
+    functionScope(c, doc),
   );
   if (!es.length) throw new Diagnostic("수식을 입력하세요.");
   return es;
@@ -657,12 +688,12 @@ function plotSettings(s: Settings, params: string[]) {
     original: s.original ? parse(s.original) : null,
   };
 }
-export function prepare(c: Cell) {
+export function prepare(c: Cell, doc?: Doc) {
   if (c.reviewCalls)
     throw new Diagnostic(
       "이전 문서의 함수 표기를 확인하세요. 곱셈이라면 *를 넣으세요.",
     );
-  const es = expressions(c);
+  const es = expressions(c, doc);
   const s = c.settings;
   const all = symbols(c, es);
   const vars = s.vars.length ? s.vars : all.length === 1 ? all : [];
@@ -735,7 +766,11 @@ export function prepare(c: Cell) {
   } else if (s.op === "solve") {
     if (!es.every((e) => e.op === "="))
       bad("방정식마다 등호를 넣으세요.", "source");
-  } else if (s.op !== "data" && (es.some(isCondition) || es.length !== 1))
+  } else if (
+    s.op !== "data" &&
+    s.op !== "define" &&
+    (es.some(isCondition) || es.length !== 1)
+  )
     bad("식 하나를 입력하거나 방정식 풀기를 선택하세요.", "source");
   if (required && (!vars.length || vars.some((v) => !all.includes(v))))
     bad(s.op === "solve" ? "풀 변수를 선택하세요." : "변수를 선택하세요.");
@@ -772,7 +807,13 @@ export function prepare(c: Cell) {
     bad("가정이 충돌합니다. 범위를 확인하세요.", "assume");
   const bindings =
     s.op === "substitute"
-      ? splitList(s.bindings, "bindings", s.system === "complex")
+      ? splitList(
+          s.bindings,
+          "bindings",
+          s.system === "complex",
+          undefined,
+          functionScope(c, doc),
+        )
       : [];
   if (
     s.op === "substitute" &&
@@ -798,8 +839,12 @@ export function prepare(c: Cell) {
     bad("미분 차수는 1부터 50까지입니다.", "order");
   return {
     es,
-    tableResult:
-      s.op === "data" ? dataResult(c.source, s.options.columns) : undefined,
+    localResult:
+      s.op === "define"
+        ? functionScope(c, doc).definition()
+        : s.op === "data"
+          ? dataResult(c.source, s.options.columns)
+          : undefined,
     sample: c.sample,
     tests,
     related:

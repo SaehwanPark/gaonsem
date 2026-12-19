@@ -272,6 +272,7 @@ function App() {
             const p = doc.cells.findIndex((x) => x.id === c.ref?.cell);
             return (
               <NotebookCell
+                doc={doc}
                 key={c.id}
                 c={c}
                 preview={(cell, apply) => book.preview(cell, apply)}
