@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.15.0 · 2026-12-19
+
+- [#63](https://github.com/SaehwanPark/gaonsem/pull/63) 유한합과 무한급수의 수렴 조건과 멱급수 양 끝을 분리한다.
+
 ## 0.14.0 · 2026-12-19
 
 - [#62](https://github.com/SaehwanPark/gaonsem/pull/62) 테일러 다항식의 최고차수, 나머지 차수와 근사 출처를 표시한다.
