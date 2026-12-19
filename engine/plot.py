@@ -3,7 +3,7 @@ import math
 
 import sympy as s
 
-from .core import Reader, Unsupported, latex, result, row, substitute, symbol
+from .core import OddPower, Reader, Unsupported, latex, result, row, substitute, symbol
 
 
 def evaluator(expr, x):
@@ -17,6 +17,14 @@ def evaluator(expr, x):
     return lambda t: sum(fn(t) for fn in children)
   if expr.is_Mul:
     return lambda t: math.prod(fn(t) for fn in children)
+  if isinstance(expr, OddPower):
+
+    def real_power(t):
+      value = children[0](t)
+      sign = -1 if value < 0 and expr.args[1].p % 2 else 1
+      return sign * math.pow(abs(value), children[1](t))
+
+    return real_power
   if expr.is_Pow:
     return lambda t: math.pow(children[0](t), children[1](t))
   fn = {s.Abs: abs, s.log: math.log, s.sin: math.sin, s.cos: math.cos, s.exp: math.exp}.get(

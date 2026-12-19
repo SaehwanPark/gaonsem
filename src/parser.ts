@@ -286,16 +286,10 @@ function read(source: string) {
       return node("transpose", [base], base.start, tokens[i - 1].end);
     }
     const n = unary();
-    if (!isInteger(n)) fail("정수 지수만 지원합니다.", nAsToken(n));
     return binary("^", base, n);
   }
   function nAsToken(n: Expr) {
     return { ...n, text: n.value };
-  }
-  function isInteger(x: Expr): boolean {
-    return x.op === "num"
-      ? /^\d+$/.test(x.value)
-      : x.op === "neg" && isInteger(x.args[0]);
   }
   function unary(): Expr {
     const { start } = tokens[i];

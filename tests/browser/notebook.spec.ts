@@ -417,3 +417,34 @@ test("시각 편집에서 자연상수와 변수 e를 구별한다", async ({ pa
     "\\mathrm{e}",
   );
 });
+
+test("실수 거듭제곱과 기호 지수 미분의 조건을 이어 쓴다", async ({ page }) => {
+  const c = page.locator("article").first();
+  const input = c.locator(".source");
+  await input.fill("(-8)^(1/3)");
+  await run(c);
+  await expect(c.locator(".conclusion .math")).toHaveAttribute(
+    "data-tex",
+    "-2",
+  );
+  await input.fill("x^α");
+  await command(c, "diff");
+  await c.getByLabel("변수 alpha").click();
+  await run(c);
+  await expect(c.locator(".conditions .math").first()).toHaveAttribute(
+    "data-tex",
+    "x > 0",
+  );
+  await expect(c.locator(".conclusion .math")).toHaveAttribute(
+    "data-tex",
+    /ln/,
+  );
+  await c.getByText("대입", { exact: true }).click();
+  const child = page.locator("article").last();
+  await child.getByLabel("대입값").fill("x=1,α=2");
+  await run(child);
+  await expect(child.locator(".conclusion .math")).toHaveAttribute(
+    "data-tex",
+    "0",
+  );
+});
