@@ -22,6 +22,8 @@ import { Notebook } from "./notebook";
 import { NotebookCell } from "./Cell";
 import {
   byteLimit,
+  type Cell,
+  cellLimit,
   cell,
   commands,
   documentFile,
@@ -57,7 +59,7 @@ function ExampleButton({ e, add }: { e: Example; add: () => void }) {
   );
 }
 function App() {
-  const { doc, runs, saved, dirty } = useSyncExternalStore(
+  const { doc, runs, saved, dirty, batch } = useSyncExternalStore(
     book.subscribe,
     book.read,
   );
@@ -123,10 +125,19 @@ function App() {
     const timer = setTimeout(() => announce(""), 4200);
     return () => clearTimeout(timer);
   }, [alert]);
+  function add(c: Cell, after?: string) {
+    if (!book.add(c, after))
+      announce(
+        `셀을 ${cellLimit}개까지 추가할 수 있습니다. 이 문서를 저장한 뒤 새 문서에서 이어 가세요.`,
+      );
+  }
   function choose(e: Example) {
     close();
-    book.add(sample(e));
+    add(sample(e));
   }
+  const computing = [...runs.values()].some((r) =>
+    ["running", "queued", "progress"].includes(r.state),
+  );
   const empty =
     doc.cells.length === 1 &&
     !doc.cells[0].source &&
@@ -268,6 +279,55 @@ function App() {
             />
             {dirty && <small>저장 전</small>}
           </div>
+          {!empty && (
+            <div className="line recalculate">
+              {batch?.state === "running" ? (
+                <button
+                  type="button"
+                  className="cancel"
+                  onClick={() => book.stopBatch()}
+                >
+                  일괄 취소
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    disabled={computing}
+                    onClick={() => book.recalculate(true)}
+                  >
+                    변경된 셀 재계산
+                  </button>
+                  <button
+                    type="button"
+                    disabled={computing}
+                    onClick={() => book.recalculate(false)}
+                  >
+                    전체 재계산
+                  </button>
+                </>
+              )}
+              {batch && (
+                <span role="status" className="batch-status">
+                  {batch.state === "done"
+                    ? "일괄 완료"
+                    : batch.state === "cancelled"
+                      ? "일괄 취소됨"
+                      : "계산 중"}{" "}
+                  {batch.count}/{batch.order.length}
+                  {batch.failed.length > 0 && " · 실패 " + batch.failed.length}
+                  {batch.blocked.length > 0 &&
+                    " · 보류 " + batch.blocked.length}
+                  {[...batch.failed, ...batch.blocked].map((id) => (
+                    <a key={id} href={"#" + id}>
+                      {" "}
+                      {ordinal(doc.cells.findIndex((c) => c.id === id))}번 확인
+                    </a>
+                  ))}
+                </span>
+              )}
+            </div>
+          )}
           {doc.cells.map((c, i) => {
             const p = doc.cells.findIndex((x) => x.id === c.ref?.cell);
             return (
@@ -294,21 +354,18 @@ function App() {
                   )
                     book.remove(c);
                 }}
-                add={(n) => book.add(n, c.id)}
+                add={(n) => add(n, c.id)}
                 copy={setModal}
               />
             );
           })}
           <div className="add">
-            <button type="button" onClick={() => book.add(cell())}>
+            <button type="button" onClick={() => add(cell())}>
               <Plus />
               <SquareFunction />
               계산
             </button>
-            <button
-              type="button"
-              onClick={() => book.add(cell("", {}, "text"))}
-            >
+            <button type="button" onClick={() => add(cell("", {}, "text"))}>
               <Plus />
               <Text />
               설명

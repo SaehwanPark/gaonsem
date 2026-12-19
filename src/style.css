@@ -1072,3 +1072,11 @@ dialog p {
 .thermal input {
   width: min(100%, 520px);
 }
+.recalculate {
+  margin: 0 0 14px;
+  flex-wrap: wrap;
+}
+.batch-status {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}

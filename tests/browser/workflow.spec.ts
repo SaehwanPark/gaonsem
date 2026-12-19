@@ -1,5 +1,5 @@
 import { test, expect, type Locator } from "@playwright/test";
-import type { Op } from "../../src/model";
+import { cell, documentFile, type Op } from "../../src/model";
 async function command(c: Locator, op: Op) {
   await c.locator(".controls .command>button").click();
   await c.getByLabel("연산 검색").fill("/" + op);
@@ -108,4 +108,69 @@ test("매개변수 반복 표의 미정의 행과 정확한 끝점", async ({ pa
   await expect(c.locator(".report tbody tr")).toHaveCount(4);
   await expect(c.locator(".report tbody tr").last()).toContainText("9/100");
   await expect(first.locator(".source")).toHaveValue("1/x");
+});
+test("200셀 문서에서 한도 안내 뒤에도 결과를 계산하고 저장한다", async ({
+  page,
+}) => {
+  const doc = documentFile([
+    cell("2+3"),
+    ...Array.from({ length: 199 }, () => cell("설명", {}, "text")),
+  ]);
+  await page.locator("header input[type=file]").setInputFiles({
+    name: "large.gaonsem.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(doc)),
+  });
+  await expect(page.locator("article")).toHaveCount(200);
+  expect(page.workers()).toHaveLength(0);
+  await page.locator(".add button").first().click();
+  await expect(page.getByRole("alert")).toContainText("200개까지");
+  await page.getByText("전체 재계산", { exact: true }).click();
+  await expect(page.locator(".batch-status")).toHaveText("일괄 완료 1/1");
+  const saved = page.waitForEvent("download");
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  const path = await (await saved).path();
+  await page.getByLabel("새 문서").click();
+  await page.locator("header input[type=file]").setInputFiles(path);
+  await expect(page.locator("article")).toHaveCount(200);
+  await expect(page.locator(".conclusion .math")).toHaveAttribute(
+    "data-tex",
+    "5",
+  );
+});
+
+test("함수와 후속 대입을 순서대로 한 번씩 일괄 재계산", async ({ page }) => {
+  const cells = page.locator("article"),
+    f = cells.first();
+  const add = page.locator(".add button").first();
+  await command(f, "define");
+  await f.locator(".source").fill("f(x)=x^2+1");
+  await add.click();
+  const call = cells.nth(1);
+  await call.locator(".source").fill("f(x)");
+  const batch = page.locator(".batch-status");
+  await page.getByText("전체 재계산", { exact: true }).click();
+  await expect(batch).toContainText("일괄 완료 2/2");
+  await call.locator(".next").getByText("대입", { exact: true }).click();
+  const child = cells.nth(2);
+  await child.getByLabel("대입값").fill("x=3");
+  await run(child);
+  await add.click();
+  const other = cells.nth(3);
+  await other.locator(".source").fill("7");
+  await run(other);
+  await f.locator(".source").fill("f(x)=x^2+2");
+  await page.getByText("변경된 셀 재계산", { exact: true }).click();
+  await expect(batch).toHaveText("일괄 완료 3/3");
+  await expect(child.locator(".conclusion .math")).toHaveAttribute(
+    "data-tex",
+    "11",
+  );
+  await f.locator(".source").fill("f(x)=1+");
+  await page.getByText("전체 재계산", { exact: true }).click();
+  await expect(batch).toContainText("일괄 완료 4/4 · 실패 1 · 보류 2");
+  await expect(other.locator(".conclusion .math")).toHaveAttribute(
+    "data-tex",
+    "7",
+  );
 });
