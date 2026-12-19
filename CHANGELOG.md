@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.50.0 · 2026-12-19
+
+- [#98](https://github.com/SaehwanPark/gaonsem/pull/98) 과목별 예제 네 문서에서 저장된 계산과 설명을 읽고, 입력을 바꿔 일괄 재계산한 뒤 Markdown으로 내보낼 수 있습니다.
+
 ## 0.49.0 · 2026-12-19
 
 - [#97](https://github.com/SaehwanPark/gaonsem/pull/97) 함수 곡면을 회전·확대하고 고정 축의 단면과 좌표표, 같은 격자의 등고선을 함께 살필 수 있습니다.

@@ -527,6 +527,7 @@ export function NotebookCell({
               select={(op) =>
                 change({
                   op,
+                  options: op === s.op ? s.options : {},
                   vars: [],
                   system:
                     op === "complex"

@@ -1,9 +1,46 @@
 """Local expansions and sums, with explicit endpoints."""
 
+import math
+
+import mpmath as mp
 import sympy as s
 
 from .core import MathPrinter, Unsupported, checked, inline, latex, result, row, values
 from .limits import endpoint
+from .quadrature import compile_real, real_value
+
+
+def compare_series(f, poly, x, guards, options, proof):
+  if options.get("comparison") != "구간 지정":
+    return {}
+  lo, hi = (endpoint(options[key]) for key in ("left", "right"))
+  if (hi > lo) is not s.true:
+    raise Unsupported("비교 구간의 끝을 시작보다 크게 지정하세요.")
+  span = s.Interval(lo, hi)
+  try:
+    if (
+      (f.free_symbols | poly.free_symbols) - {x}
+      or any(
+        test.free_symbols - {x} or span.is_subset(test.as_set()) is not True
+        for _, test in guards
+      )
+      or span.is_subset(s.calculus.util.continuous_domain(f, x, span)) is not True
+    ):
+      raise Unsupported("정의역 미확인")
+    with mp.workdps(24):
+      actual, approx = compile_real(f, [x]), compile_real(poly, [x])
+      start, stop = real_value(lo), real_value(hi)
+      samples = [start + (stop - start) * i / 100 for i in range(101)]
+      rows = [[float(v), float(actual([v])), float(approx([v]))] for v in samples]
+      if not all(math.isfinite(n) for r in rows for n in r):
+        raise Unsupported("유한 범위 밖")
+    proof.append(
+      "원함수와 다항식을 101개 표본에서 비교합니다. 표본의 차이는 구간 전체의 오차 한계가 아닙니다."
+    )
+    return {"chart": {"labels": [str(x), "원함수", "다항식"], "rows": rows}}
+  except (Unsupported, NotImplementedError, ArithmeticError, TypeError, ValueError):
+    proof.append("비교 구간 전체의 실수 정의역이나 표본을 확인하지 못해 그래프를 생략했습니다.")
+    return {}
 
 
 def taylor(f, x, guards, options):
@@ -48,7 +85,10 @@ def taylor(f, x, guards, options):
       "정확한 다항식" if exact else "테일러 근사",
       [row(answer, "전개점 " + str(a), guards, values(("다항식", poly)), truncated=not exact)],
       proof,
+      **compare_series(f, poly, x, guards, options, proof),
     )
+  except Unsupported:
+    raise
   except (NotImplementedError, ValueError, TypeError):
     return result(
       "전개 미확인",

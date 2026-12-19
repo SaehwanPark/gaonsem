@@ -13,7 +13,7 @@ import {
   isCondition,
   display,
 } from "./parser";
-export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.49.0";
+export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.50.0";
 export const commands = {
   exact: "정확히 계산",
   contour: "등고선·영역",
@@ -871,6 +871,7 @@ export function prepare(c: Cell, doc?: Doc) {
           "boundary",
           false,
           context,
+          functionScope(c, doc),
         )
       : [];
   if (context) {
@@ -994,7 +995,11 @@ export function prepare(c: Cell, doc?: Doc) {
     context,
     system: s.system,
     op: s.op,
-    options: optionValues(s.op, s.options),
+    options: optionValues(
+      s.op,
+      s.options,
+      s.op === "contour" ? functionScope(c, doc) : undefined,
+    ),
     vars,
     assume,
     inherited,

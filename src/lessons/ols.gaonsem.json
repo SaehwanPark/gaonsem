@@ -1,0 +1,387 @@
+{
+  "format": 3,
+  "name": "계량경제학 · 관측값과 회귀 잔차",
+  "cells": [
+    {
+      "id": "ols-1",
+      "rev": 0,
+      "kind": "text",
+      "source": "x로 y를 설명하는 절편 포함 직선을 적합합니다. 아래 표의 마지막 행을 2,5로 바꾼 후 변경된 셀 재계산을 누르세요. 산점도, 기울기와 세 잔차를 비교하세요.",
+      "settings": {
+        "op": "exact",
+        "system": "real",
+        "vars": [],
+        "options": {},
+        "assume": "",
+        "bindings": "",
+        "digits": 10,
+        "order": 1,
+        "constraints": "",
+        "table": {},
+        "xmin": "-3",
+        "xmax": "4",
+        "ymin": "",
+        "ymax": "",
+        "data": "",
+        "sliders": {},
+        "original": ""
+      },
+      "inherited": [],
+      "approx": false,
+      "visual": false
+    },
+    {
+      "id": "ols-2",
+      "rev": 0,
+      "kind": "math",
+      "source": "x,y\n0,1\n1,2\n2,4",
+      "settings": {
+        "op": "data",
+        "system": "real",
+        "vars": [],
+        "options": {},
+        "assume": "",
+        "bindings": "",
+        "digits": 10,
+        "order": 1,
+        "constraints": "",
+        "table": {},
+        "xmin": "-3",
+        "xmax": "4",
+        "ymin": "",
+        "ymax": "",
+        "data": "",
+        "sliders": {},
+        "original": ""
+      },
+      "inherited": [],
+      "snapshot": {
+        "id": "result-ols-2",
+        "version": "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.50.0",
+        "result": {
+          "kind": "expression",
+          "title": "관측 자료 · 3행 · 산점도",
+          "rows": [
+            {
+              "sample": {
+                "columns": ["x", "y"],
+                "used": [1, 2, 3],
+                "excluded": []
+              },
+              "id": "all",
+              "answer": "\\begin{pmatrix}0&1\\\\1&2\\\\2&4\\end{pmatrix}",
+              "label": "x · y · 3행",
+              "conditions": [],
+              "values": [
+                {
+                  "id": "v0",
+                  "label": "",
+                  "latex": "\\begin{pmatrix}0&1\\\\1&2\\\\2&4\\end{pmatrix}",
+                  "source": "[0,1;1,2;2,4]"
+                }
+              ],
+              "status": "expression"
+            },
+            {
+              "sample": { "columns": ["x"], "used": [1, 2, 3], "excluded": [] },
+              "id": "c0",
+              "answer": "\\begin{pmatrix}0\\\\1\\\\2\\end{pmatrix}",
+              "label": "x · 3행",
+              "conditions": [],
+              "values": [
+                {
+                  "id": "v0",
+                  "label": "",
+                  "latex": "\\begin{pmatrix}0\\\\1\\\\2\\end{pmatrix}",
+                  "source": "[0;1;2]"
+                }
+              ],
+              "status": "expression"
+            },
+            {
+              "sample": { "columns": ["y"], "used": [1, 2, 3], "excluded": [] },
+              "id": "c1",
+              "answer": "\\begin{pmatrix}1\\\\2\\\\4\\end{pmatrix}",
+              "label": "y · 3행",
+              "conditions": [],
+              "values": [
+                {
+                  "id": "v0",
+                  "label": "",
+                  "latex": "\\begin{pmatrix}1\\\\2\\\\4\\end{pmatrix}",
+                  "source": "[1;2;4]"
+                }
+              ],
+              "status": "expression"
+            }
+          ],
+          "proof": [
+            "각 결과에서 선택한 열 중 빈칸이 있는 자료 행을 제외합니다. 행 번호는 머리글 다음부터 1로 셉니다. 원문을 유지하며 산점도 좌표는 근사입니다."
+          ],
+          "plane": {
+            "axes": ["x", "y"],
+            "range": [-0.2, 2.2, 0.7, 4.3],
+            "arrows": [],
+            "points": [
+              [0, 1],
+              [1, 2],
+              [2, 4]
+            ],
+            "curves": []
+          }
+        },
+        "stale": false
+      },
+      "approx": false,
+      "visual": false
+    },
+    {
+      "id": "ols-3",
+      "rev": 0,
+      "kind": "math",
+      "source": "[0,1;1,2;2,4]",
+      "settings": {
+        "op": "ols",
+        "system": "real",
+        "vars": [],
+        "options": {
+          "response": "y",
+          "predictors": "x",
+          "intercept": "포함",
+          "covariance": "고전적"
+        },
+        "assume": "",
+        "bindings": "",
+        "digits": 10,
+        "order": 1,
+        "constraints": "",
+        "table": {},
+        "xmin": "-3",
+        "xmax": "4",
+        "ymin": "",
+        "ymax": "",
+        "data": "",
+        "sliders": {},
+        "original": ""
+      },
+      "inherited": [],
+      "sample": { "columns": ["x", "y"], "used": [1, 2, 3], "excluded": [] },
+      "ref": {
+        "cell": "ols-2",
+        "result": "result-ols-2",
+        "branch": "all",
+        "value": "v0"
+      },
+      "snapshot": {
+        "id": "result-ols-3",
+        "version": "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.50.0",
+        "result": {
+          "kind": "expression",
+          "title": "선형회귀 · 고전적 · 근사 입력, 정확도 미확인",
+          "rows": [
+            {
+              "id": "r0",
+              "answer": "\\left(\\begin{matrix}\\frac{5}{6}\\\\\\frac{3}{2}\\end{matrix}\\right)",
+              "label": "계수 · 절편, x",
+              "conditions": [],
+              "values": [
+                {
+                  "id": "v0",
+                  "label": "",
+                  "latex": "\\left(\\begin{matrix}\\frac{5}{6}\\\\\\frac{3}{2}\\end{matrix}\\right)",
+                  "source": "[(5/6);(3/2)]"
+                }
+              ],
+              "status": "expression"
+            },
+            {
+              "id": "r1",
+              "answer": "\\frac{1}{6}",
+              "label": "잔차 제곱합 SSE",
+              "conditions": [],
+              "values": [
+                {
+                  "id": "v0",
+                  "label": "",
+                  "latex": "\\frac{1}{6}",
+                  "source": "(1/6)"
+                }
+              ],
+              "status": "expression"
+            },
+            {
+              "id": "r2",
+              "answer": "1",
+              "label": "잔차 자유도",
+              "conditions": [],
+              "values": [
+                { "id": "v0", "label": "", "latex": "1", "source": "1" }
+              ],
+              "status": "expression"
+            },
+            {
+              "id": "r3",
+              "answer": "\\frac{27}{28}",
+              "label": "R²",
+              "conditions": [],
+              "values": [
+                {
+                  "id": "v0",
+                  "label": "",
+                  "latex": "\\frac{27}{28}",
+                  "source": "(27/28)"
+                }
+              ],
+              "status": "expression"
+            },
+            {
+              "id": "r4",
+              "answer": "\\left(\\begin{matrix}\\frac{5}{6}\\\\\\frac{7}{3}\\\\\\frac{23}{6}\\end{matrix}\\right)",
+              "label": "예측값",
+              "conditions": [],
+              "values": [
+                {
+                  "id": "v0",
+                  "label": "",
+                  "latex": "\\left(\\begin{matrix}\\frac{5}{6}\\\\\\frac{7}{3}\\\\\\frac{23}{6}\\end{matrix}\\right)",
+                  "source": "[(5/6);(7/3);(23/6)]"
+                }
+              ],
+              "status": "expression"
+            },
+            {
+              "id": "r5",
+              "answer": "\\left(\\begin{matrix}\\frac{1}{6}\\\\- \\frac{1}{3}\\\\\\frac{1}{6}\\end{matrix}\\right)",
+              "label": "잔차",
+              "conditions": [],
+              "values": [
+                {
+                  "id": "v0",
+                  "label": "",
+                  "latex": "\\left(\\begin{matrix}\\frac{1}{6}\\\\- \\frac{1}{3}\\\\\\frac{1}{6}\\end{matrix}\\right)",
+                  "source": "[(1/6);(-1/3);(1/6)]"
+                }
+              ],
+              "status": "expression"
+            },
+            {
+              "id": "r6",
+              "answer": "\\left(\\begin{matrix}\\frac{5}{36} & - \\frac{1}{12}\\\\- \\frac{1}{12} & \\frac{1}{12}\\end{matrix}\\right)",
+              "label": "고전적 계수 공분산",
+              "conditions": [],
+              "values": [
+                {
+                  "id": "v0",
+                  "label": "",
+                  "latex": "\\left(\\begin{matrix}\\frac{5}{36} & - \\frac{1}{12}\\\\- \\frac{1}{12} & \\frac{1}{12}\\end{matrix}\\right)",
+                  "source": "[(5/36),(-1/12);(-1/12),(1/12)]"
+                }
+              ],
+              "status": "expression"
+            },
+            {
+              "id": "r7",
+              "answer": "\\frac{\\sqrt{5}}{6}",
+              "label": "절편 표준오차",
+              "conditions": [],
+              "values": [
+                {
+                  "id": "v0",
+                  "label": "",
+                  "latex": "\\frac{\\sqrt{5}}{6}",
+                  "source": "((1/6)*sqrt(5)^(1))"
+                }
+              ],
+              "status": "expression"
+            },
+            {
+              "id": "r8",
+              "answer": "\\frac{\\sqrt{3}}{6}",
+              "label": "x 표준오차",
+              "conditions": [],
+              "values": [
+                {
+                  "id": "v0",
+                  "label": "",
+                  "latex": "\\frac{\\sqrt{3}}{6}",
+                  "source": "((1/6)*sqrt(3)^(1))"
+                }
+              ],
+              "status": "expression"
+            }
+          ],
+          "proof": [
+            "3행 사용",
+            "선택 열 전체에 값이 있는 행 사용 · 1, 2, 3",
+            "반응 열 y · 계수 순서 절편, x",
+            "고전적 공분산은 등분산, HC1은 독립 관측과 이분산을 가정합니다. HC1은 샌드위치 공분산에 n/(n−k)를 곱합니다.",
+            "귀무가설은 개별 계수 0이며 양측 t와 잔차 자유도를 사용합니다. HC1의 추론은 근사입니다.",
+            "설계행렬 전치와 잔차의 곱이 0임을 확인했습니다."
+          ],
+          "report": {
+            "headers": [
+              "계수",
+              "추정값",
+              "표준오차",
+              "t",
+              "p값",
+              "95% 하한",
+              "95% 상한"
+            ],
+            "rows": [
+              [
+                "절편",
+                "0.8333333333",
+                "0.3726779962",
+                "2.236067977",
+                "0.2677204728",
+                "-3.901989588",
+                "5.568656254"
+              ],
+              [
+                "x",
+                "1.5",
+                "0.2886751346",
+                "5.196152423",
+                "0.1210377183",
+                "-2.167965362",
+                "5.167965362"
+              ]
+            ]
+          }
+        },
+        "stale": false
+      },
+      "approx": true,
+      "visual": false
+    },
+    {
+      "id": "ols-4",
+      "rev": 0,
+      "kind": "text",
+      "source": "잔차는 관측값에서 적합값을 뺀 값입니다. 절편이 있으므로 잔차 합이 0에 가까운지 확인하세요. 세 점만으로 인과관계를 판단할 수는 없습니다.",
+      "settings": {
+        "op": "exact",
+        "system": "real",
+        "vars": [],
+        "options": {},
+        "assume": "",
+        "bindings": "",
+        "digits": 10,
+        "order": 1,
+        "constraints": "",
+        "table": {},
+        "xmin": "-3",
+        "xmax": "4",
+        "ymin": "",
+        "ymax": "",
+        "data": "",
+        "sliders": {},
+        "original": ""
+      },
+      "inherited": [],
+      "approx": false,
+      "visual": false
+    }
+  ]
+}

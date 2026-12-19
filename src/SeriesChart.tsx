@@ -40,7 +40,7 @@ export function SeriesChart({ chart }: { chart: Chart }) {
       <div className="line">
         {labels.slice(1).map((label, i) => (
           <b key={label} style={{ color: colors[i % colors.length] }}>
-            ━ {label}
+            {label.startsWith("기호해 ") ? "┄" : "━"} {label}
           </b>
         ))}
         <small>
@@ -88,7 +88,10 @@ export function SeriesChart({ chart }: { chart: Chart }) {
                 key={j}
                 fill="none"
                 stroke={colors[i % colors.length]}
-                strokeWidth="2"
+                strokeWidth="2.3"
+                strokeDasharray={
+                  label.startsWith("기호해 ") ? "7 7" : undefined
+                }
                 points={segment
                   .map((r) => x(r[0]) + "," + y(r[i + 1]))
                   .join(" ")}
