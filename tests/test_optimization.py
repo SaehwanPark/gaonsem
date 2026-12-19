@@ -93,3 +93,29 @@ def test_statics_respects_zero_and_envelope():
   assert statics(f, p, [], [])["rows"][1]["answer"] == "-1"
   assert statics(f, m, [], [])["rows"][0]["answer"] == s.latex(a / p)
   assert statics(s.S.Zero, m, [], [])["rows"][1]["status"] == "undefined"
+
+
+def test_projected_candidates_and_failures():
+  from engine.projected import numerical_optimum
+
+  def num(n):
+    return {"op": "num", "value": str(n)}
+
+  def run(f, tests, minimum, seed, cols=1):
+    opts = {
+      "starts": {"op": "matrix", "value": str(cols), "args": list(map(num, seed))},
+      "precision": num("0.000000001"),
+      "maxsteps": num(300),
+    }
+    return numerical_optimum(f, [x, y] if len(seed) > cols else [x], tests, minimum, opts)[
+      "rows"
+    ]
+
+  rows = run((x - 2) ** 2 + (y - 1) ** 2, [x + y <= 2, x >= 0, y >= 0], True, [1, 1])
+  assert rows[0]["values"][0]["source"] == "[1.5;0.5]"
+  assert rows[1]["answer"] == "0.5"
+  tests = [s.Eq(x + 2 * y, 12), x > 0, y > 0]
+  rows = run(s.log(x) + s.log(y), tests, False, [1, 1])
+  assert abs(float(rows[0]["values"][0]["source"][1:].split(";")[0]) - 6) < 1e-6
+  assert run(s.log(x) + s.log(y), tests, False, [-1, 1])[0]["status"] == "unresolved"
+  assert len(run((x**2 - 1) ** 2, [], True, [-1, 1], 2)) == 4

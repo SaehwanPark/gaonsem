@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.27.0 · 2026-12-19
+
+- [#75](https://github.com/SaehwanPark/gaonsem/pull/75) 수치 최적화에서 시작점별 후보, 목적값, 제약 위반량과 종료 사유를 표시한다.
+
 ## 0.26.0 · 2026-12-19
 
 - [#74](https://github.com/SaehwanPark/gaonsem/pull/74) 조건부 수요의 편미분·탄력성과 예산 승수를 비교하는 셀을 연결한다.

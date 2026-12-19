@@ -5,6 +5,7 @@ from .demand import demand
 from .extrema import extrema, infeasible, undecided
 from .multi import multivariate
 from .plot import graph
+from .projected import numerical_optimum
 from .ridge import ridge
 
 
@@ -27,6 +28,8 @@ def optimize(data, ctx, f, variables, guards):
   tests = [substitute(t, ctx.given) for t in tests] + [t for _, t in base[0]]
   if s.false in tests:
     return infeasible(["항상 거짓인 제약입니다."])
+  if data.get("options", {}).get("algorithm") == "수치":
+    return numerical_optimum(f, variables, tests, minimum, data["options"])
   if len(variables) > 1:
     if not minimum:
       utility = demand(f, variables, tests)
