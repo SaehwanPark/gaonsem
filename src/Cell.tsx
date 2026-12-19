@@ -121,6 +121,7 @@ export function NotebookCell({
   const selected = s.vars.length ? s.vars : all.length === 1 ? all : [];
   const hasVars = [
     "diff",
+    "integrate",
     "limit",
     "solve",
     "plot",

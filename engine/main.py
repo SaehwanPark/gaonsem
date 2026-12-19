@@ -17,6 +17,7 @@ from .core import (
   symbol,
   values,
 )
+from .integrals import primitive
 from .limits import limits
 from .numeric import numeric
 from .optimization import optimize
@@ -116,6 +117,8 @@ def calculate(data):
     return solved
   if op not in ("diff", "plot", "substitute"):
     f = substitute(f, bindings).doit()
+  if op == "integrate":
+    return primitive(f, variables[0], guards)
   if op == "limit":
     return limits(f, variables[0], guards, data["options"])
   if op == "plot":

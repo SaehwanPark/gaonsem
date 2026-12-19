@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.10.0 · 2026-12-19
+
+- [#58](https://github.com/SaehwanPark/gaonsem/pull/58) 부정적분에서 구간별 적분상수와 도함수 검산 결과를 제공한다.
+
 ## 0.9.0 · 2026-12-19
 
 - [#57](https://github.com/SaehwanPark/gaonsem/pull/57) 극한에서 접근 방향별 값, 접근 불가, 진동과 미해결을 구분한다.
