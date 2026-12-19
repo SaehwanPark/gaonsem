@@ -6,9 +6,27 @@ type Field = {
   initial: string;
   choices?: readonly string[];
   endpoint?: boolean;
+  matrix?: boolean;
+  optional?: boolean;
   when?: [string, string];
 };
+const rhs: Field = {
+  key: "rhs",
+  label: "우변 b (선택)",
+  initial: "",
+  optional: true,
+  matrix: true,
+};
 const fields: Record<string, Field[]> = {
+  decompose: [
+    {
+      key: "factorization",
+      label: "분해",
+      initial: "LU",
+      choices: ["LU", "QR"],
+    },
+    rhs,
+  ],
   multiple: [
     {
       key: "dimension",
@@ -84,6 +102,7 @@ export function optionValues(op: string, options: Record<string, string>) {
   const values: Record<string, Expr | string> = {};
   for (const f of parameters(op, options)) {
     const raw = (options[f.key] ?? f.initial).trim();
+    if (f.optional && !raw) continue;
     if (f.choices) {
       if (!f.choices.includes(raw))
         throw new Diagnostic(
@@ -97,7 +116,14 @@ export function optionValues(op: string, options: Record<string, string>) {
       values[f.key] = raw.startsWith("-") ? "-inf" : "inf";
     } else {
       const e = parse(raw, f.key);
-      if (isCondition(e) || e.op === "matrix")
+      if (f.matrix && e.op !== "matrix")
+        throw new Diagnostic(
+          f.label + "에 행렬을 입력하세요.",
+          0,
+          raw.length,
+          f.key,
+        );
+      if (isCondition(e) || (!f.matrix && e.op === "matrix"))
         throw new Diagnostic(
           f.label + "에 스칼라 식을 넣으세요.",
           0,

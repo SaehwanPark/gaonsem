@@ -497,6 +497,7 @@ export function NotebookCell({
             {parameters(s.op, s.options).map((f) => {
               const props = {
                 "data-field": f.key,
+                "aria-label": f.label,
                 id: c.id + "-" + f.key,
                 value: s.options[f.key] ?? f.initial,
                 onChange: (

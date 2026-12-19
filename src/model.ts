@@ -11,9 +11,10 @@ import {
   isCondition,
   display,
 } from "./parser";
-export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.19.0";
+export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.20.0";
 export const commands = {
   exact: "정확히 계산",
+  decompose: "LU·QR 분해",
   eigen: "고유값·대각화",
   basis: "기저와 차원",
   matrix: "행렬식·역행렬·랭크",
