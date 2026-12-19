@@ -57,3 +57,36 @@ test("야코비안의 방향과 프로베니우스 노름, 릿지 헤시안", as
     /lambda.*I.*X\^\{T\} X/,
   );
 });
+
+test("근호의 미분 조건을 복사하고 후속 대입에서 다시 확인한다", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const c = page.locator("article").first();
+  await c.locator(".source").fill("sqrt(x)+y");
+  await c.locator(".controls .command>button").click();
+  await c.getByLabel("연산 검색").fill("/gradient");
+  await c.getByLabel("연산 검색").press("Enter");
+  for (const v of ["x", "y"]) await c.getByLabel("변수 " + v).click();
+  await run(c);
+  await expect(c.locator(".conditions .math").last()).toHaveAttribute(
+    "data-tex",
+    "x > 0",
+  );
+  await c.getByText("복사", { exact: true }).click();
+  await expect(page.getByLabel("복사 미리보기")).toHaveValue(/x > 0/);
+  await page.keyboard.press("Escape");
+  await c.getByText("대입", { exact: true }).click();
+  const child = page.locator("article").last();
+  await child.getByLabel("대입값").fill("x=0");
+  await run(child);
+  await expect(child.locator("h3")).toContainText("조건을 만족하지 않습니다");
+  await child.getByLabel("대입값").fill("x=4");
+  await run(child);
+  await expect(child.locator(".conclusion .math")).toHaveAttribute(
+    "data-tex",
+    /frac.*1.*4/,
+  );
+  await c.locator(".source").fill("x^2+y^2");
+  await expect(child.locator(".result")).toContainText("재계산 필요");
+});
