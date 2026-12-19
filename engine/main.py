@@ -25,6 +25,7 @@ from .distributions import distribution
 from .inference import hypothesis
 from .integrals import definite, multiple, primitive
 from .ivp import ivp
+from .laplace import laplace
 from .likelihood import likelihood
 from .limits import limits
 from .matrices import basis_report, eigen_report, matrix_report
@@ -72,6 +73,8 @@ def differentiate(f, x, order, guards, proof):
 
 
 def calculate(data):
+  if data["op"] == "laplace":
+    return laplace(data)
   if data["op"] == "phase":
     return phase(data)
   if data["op"] == "ivp":
