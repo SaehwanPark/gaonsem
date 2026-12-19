@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.39.0 · 2026-12-19
+
+- [#87](https://github.com/SaehwanPark/gaonsem/pull/87) 관측별 로그우도를 합산하고 추정치, 점수벡터, 관측정보와 표준오차를 계산합니다.
+
 ## 0.38.0 · 2026-12-19
 
 - [#86](https://github.com/SaehwanPark/gaonsem/pull/86) 선형회귀에서 반응·설명 열과 절편을 고르고 고전적 공분산 및 HC1 계수표를 비교합니다.
