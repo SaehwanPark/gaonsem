@@ -1,3 +1,4 @@
+import { HeatMap } from "./HeatMap";
 import { PlanePlot } from "./PlanePlot";
 import { SeriesChart } from "./SeriesChart";
 import { Copy, CheckCircle2, GitBranch } from "lucide-react";
@@ -19,6 +20,7 @@ import { Command, MathText } from "./shared";
 type Actions = {
   c: Cell;
   saved: boolean;
+  selectFrame: (frame: number) => void;
   preview?: Graph;
   copy: (s: Selection) => void;
   change: (s: Partial<Settings>, run?: boolean) => void;
@@ -121,6 +123,7 @@ function Next({
 export function ResultView({
   c,
   saved,
+  selectFrame,
   copy,
   change,
   follow,
@@ -272,6 +275,14 @@ export function ResultView({
           )}
         </div>
       ))}
+      {result.heat && (
+        <HeatMap
+          key={snap.id}
+          heat={result.heat}
+          frame={c.heatFrame}
+          choose={selectFrame}
+        />
+      )}
       {result.plane && <PlanePlot plane={result.plane} />}
       {result.chart && <SeriesChart key={snap.id} chart={result.chart} />}
       {result.charts?.map((chart, i) => (

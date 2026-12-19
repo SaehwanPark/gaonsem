@@ -197,6 +197,25 @@ export function markdown(
         ].join("\n"),
     );
   }
+  const heat = c.snapshot?.result.heat;
+  if (heat && all) {
+    const frame = Math.min(
+      c.heatFrame ?? heat.times.length - 1,
+      heat.times.length - 1,
+    );
+    out.push("열지도 선택 시각 · t = " + heat.times[frame]);
+    const line = (r: (string | number)[]) => "| " + r.join(" | ") + " |";
+    out.push(
+      "위치별 온도 · 근사\n\n" +
+        [
+          line(["시간 / 위치", ...heat.positions]),
+          line(["---", ...heat.positions.map(() => "---")]),
+          ...heat.values.map((r, i) =>
+            line([heat.times[i], ...r.map((v) => Number(v.toPrecision(9)))]),
+          ),
+        ].join("\n"),
+    );
+  }
   const charts = [
     c.snapshot?.result.chart,
     ...(c.snapshot?.result.charts ?? []),

@@ -716,6 +716,7 @@ export function NotebookCell({
             copy={copy}
             change={change}
             follow={reuse}
+            selectFrame={(heatFrame) => edit({ heatFrame })}
           />
         </>
       )}

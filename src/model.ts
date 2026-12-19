@@ -12,9 +12,10 @@ import {
   isCondition,
   display,
 } from "./parser";
-export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.43.0";
+export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.44.0";
 export const commands = {
   exact: "정확히 계산",
+  heat: "막대 열방정식",
   control: "전달함수·보드 선도",
   dft: "이산 푸리에·스펙트럼",
   fourier: "푸리에 급수·변환",
@@ -165,6 +166,18 @@ export const resultSchema = z.strictObject({
     })
     .refine((t) => t.rows.every((r) => r.length === t.headers.length))
     .optional(),
+  heat: z
+    .strictObject({
+      positions: z.array(finite).min(3).max(101),
+      times: z.array(finite).min(2).max(101),
+      values: z.array(z.array(finite).max(101)).max(101),
+    })
+    .refine(
+      (h) =>
+        h.values.length === h.times.length &&
+        h.values.every((r) => r.length === h.positions.length),
+    )
+    .optional(),
   graph: graph.optional(),
   chart: chart.optional(),
   charts: z.array(chart).max(6).optional(),
@@ -211,6 +224,7 @@ const cellSchema = z.strictObject({
   snapshot: snapshot.optional(),
   approx: z.boolean(),
   visual: z.boolean(),
+  heatFrame: z.number().int().min(0).max(100).optional(),
   reviewCalls: z.boolean().optional(),
 });
 const docSchema = z.strictObject({
