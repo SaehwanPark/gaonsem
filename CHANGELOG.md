@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.12.0 · 2026-12-19
+
+- [#60](https://github.com/SaehwanPark/gaonsem/pull/60) 수치적분에서 목표 오차, 평가 예산과 실제 오차 추정치를 제공한다.
+
 ## 0.11.0 · 2026-12-19
 
 - [#59](https://github.com/SaehwanPark/gaonsem/pull/59) 정적분의 방향, 이상적분 수렴과 코시 주값을 구분한다.
