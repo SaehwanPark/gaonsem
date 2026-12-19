@@ -47,6 +47,40 @@ const optimize: Field[] = [
   },
 ];
 const fields: Record<string, Field[]> = {
+  distribution: [
+    {
+      key: "family",
+      label: "확률분포",
+      initial: "정규",
+      choices: ["이항", "포아송", "정규", "지수", "t", "카이제곱", "F"],
+    },
+    {
+      key: "measure",
+      label: "확률 계산",
+      initial: "확률·밀도",
+      choices: ["확률·밀도", "분위수"],
+    },
+    {
+      key: "trials",
+      label: "시행 횟수",
+      initial: "3",
+      when: ["family", "이항"],
+    },
+    {
+      key: "prob",
+      label: "성공 확률",
+      initial: "1/2",
+      when: ["family", "이항"],
+    },
+    { key: "mean", label: "평균", initial: "2", when: ["family", "포아송"] },
+    { key: "mu", label: "평균", initial: "0", when: ["family", "정규"] },
+    { key: "sd", label: "표준편차", initial: "1", when: ["family", "정규"] },
+    { key: "rate", label: "율 모수", initial: "1", when: ["family", "지수"] },
+    { key: "df", label: "자유도", initial: "10", when: ["family", "t"] },
+    { key: "df", label: "자유도", initial: "4", when: ["family", "카이제곱"] },
+    { key: "df", label: "분자 자유도", initial: "5", when: ["family", "F"] },
+    { key: "df2", label: "분모 자유도", initial: "10", when: ["family", "F"] },
+  ],
   bellman: [
     {
       key: "mode",

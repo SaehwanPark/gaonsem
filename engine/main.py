@@ -21,6 +21,7 @@ from .core import (
 )
 from .decompose import decompose, svd_report
 from .demand import statics
+from .distributions import distribution
 from .integrals import definite, multiple, primitive
 from .ivp import ivp
 from .limits import limits
@@ -173,6 +174,8 @@ def calculate(data):
     return recurrence(f, guards, data["options"])
   if op == "bellman":
     return bellman(f, guards, data["options"])
+  if op == "distribution":
+    return distribution(f, guards, data["options"])
   if op == "integrate":
     return primitive(f, variables[0], guards)
   if op == "multiple":
