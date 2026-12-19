@@ -25,6 +25,7 @@ from .distributions import distribution
 from .inference import hypothesis
 from .integrals import definite, multiple, primitive
 from .ivp import ivp
+from .likelihood import likelihood
 from .limits import limits
 from .matrices import basis_report, eigen_report, matrix_report
 from .moments import moments
@@ -188,6 +189,8 @@ def calculate(data):
     return hypothesis(f, guards, data.get("sample"), data["options"])
   if op == "ols":
     return regression(f, guards, data.get("sample"), data["options"])
+  if op == "mle":
+    return likelihood(f, guards, data.get("sample"), data["options"])
   if op == "integrate":
     return primitive(f, variables[0], guards)
   if op == "multiple":

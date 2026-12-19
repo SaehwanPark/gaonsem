@@ -160,3 +160,51 @@ test("선형회귀에서 계수와 HC1 표준오차 비교", async ({ page }) =>
   await expect(c.locator(".report thead")).toContainText("99.9999999999% 상한");
   await expect(row.nth(1)).toContainText("0.204124");
 });
+test("점수벡터에 대입할 때 로그우도의 정의역과 모수 범위를 유지한다", async ({
+  page,
+}) => {
+  const c = page.locator("article").first();
+  await command(c, "mle");
+  await c.locator(".source").fill("[1,1,1]");
+  await c.getByLabel("모수 상한").fill("3/4");
+  await run(c);
+  await c
+    .locator(".answer")
+    .filter({ hasText: "점수벡터" })
+    .getByText("대입", { exact: true })
+    .click();
+  const child = page.locator("article").last();
+  await child.getByLabel("대입값").fill("p=1");
+  await run(child);
+  await expect(child.locator("h3")).toContainText("조건을 만족하지 않습니다");
+  await child.getByLabel("대입값").fill("p=-1");
+  await run(child);
+  await expect(child.locator("h3")).toHaveText("정의되지 않음");
+});
+test("최대우도의 경계 포함과 열린 상한", async ({ page }) => {
+  const c = page.locator("article");
+  await command(c, "mle");
+  await c.locator(".source").fill("[1,0,1,1]");
+  await run(c);
+  await expect(
+    c
+      .locator(".answer")
+      .filter({ hasText: "관측정보 역수" })
+      .locator(".conclusion .math"),
+  ).toHaveAttribute("data-tex", /frac.*3.*64/);
+  await c.locator(".source").fill("[1,1,1]");
+  await run(c);
+  await expect(c.locator("h3")).toContainText("경계해");
+  await c.getByLabel("모수 상한").fill("2");
+  await run(c);
+  await expect(
+    c
+      .locator(".answer")
+      .filter({ hasText: "추정치 p" })
+      .locator(".conclusion .math"),
+  ).toHaveAttribute("data-tex", "1");
+  await c.getByLabel("모수 상한").fill("1");
+  await c.getByLabel("모수 경계").selectOption("제외");
+  await run(c);
+  await expect(c.locator("h3")).toContainText("미도달");
+});
