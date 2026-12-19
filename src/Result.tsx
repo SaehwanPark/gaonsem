@@ -65,6 +65,11 @@ function Next({
       {r.values.length > 1 && (
         <MathText text={(v.label ? v.label + "=" : "") + v.latex} />
       )}
+      {r.sample && r.sample.columns.length >= 2 && (
+        <button type="button" onClick={() => follow(r, v, "ols")}>
+          선형회귀
+        </button>
+      )}
       {r.sample && r.sample.columns.length <= 2 && (
         <button type="button" onClick={() => follow(r, v, "test")}>
           가설검정
@@ -154,6 +159,39 @@ export function ResultView({
           </div>
         )}
       </div>
+      {result.report && (
+        <section className="dataset report">
+          <div className="data-scroll">
+            <table>
+              <caption>결과표 · 수치 근사</caption>
+              <thead>
+                <tr>
+                  {result.report.headers.map((v, i) => (
+                    <th key={i} scope="col">
+                      {v}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {result.report.rows.map((record, i) => (
+                  <tr key={i}>
+                    {record.map((v, j) =>
+                      j === 0 ? (
+                        <th key={j} scope="row">
+                          {v}
+                        </th>
+                      ) : (
+                        <td key={j}>{v}</td>
+                      ),
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       {result.rows.map((r) => (
         <div key={r.id} className="answer">
           <div className="conclusion">

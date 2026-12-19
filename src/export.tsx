@@ -180,6 +180,23 @@ export function markdown(
       );
     }
   }
+  const report = c.snapshot?.result.report;
+  if (report && all) {
+    const line = (r: string[]) =>
+      "| " +
+      r
+        .map((v) => v.replaceAll("|", "\\|").replace(/[\r\n]/g, " "))
+        .join(" | ") +
+      " |";
+    out.push(
+      "결과표 · 수치 근사\n\n" +
+        [
+          line(report.headers),
+          line(report.headers.map(() => "---")),
+          ...report.rows.map(line),
+        ].join("\n"),
+    );
+  }
   const chart = c.snapshot?.result.chart;
   if (chart && all) {
     const line = (r: (string | number)[]) => "| " + r.join(" | ") + " |";

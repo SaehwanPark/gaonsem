@@ -145,3 +145,18 @@ test("한 표본 t와 좌측 정확 이항 검정", async ({ page }) => {
       .locator(".conclusion .math"),
   ).toHaveAttribute("data-tex", /frac.*1.*8/);
 });
+test("선형회귀에서 계수와 HC1 표준오차 비교", async ({ page }) => {
+  const c = page.locator("article");
+  await command(c, "ols");
+  await c.locator(".source").fill("[0,1;1,2;2,4]");
+  await run(c);
+  const row = c.locator(".report tbody tr").last().locator("td");
+  await expect(row.nth(0)).toHaveText("1.5");
+  await expect(row.nth(1)).toContainText("0.288675");
+  await c.getByLabel("유의수준").fill("10^(-12)");
+  await c.getByLabel("공분산 추정").selectOption("HC1");
+  await run(c);
+  await expect(row.nth(0)).toHaveText("1.5");
+  await expect(c.locator(".report thead")).toContainText("99.9999999999% 상한");
+  await expect(row.nth(1)).toContainText("0.204124");
+});
