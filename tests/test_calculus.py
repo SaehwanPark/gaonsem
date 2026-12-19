@@ -47,3 +47,35 @@ def test_component_order():
   assert components(s.Matrix([a * b, b**2]), [a, b], "jacobian")[1] == s.Matrix(
     [[b, a], [0, 2 * b]]
   )
+
+
+def test_all_component_domains_and_assignments():
+  from engine.main import calculate
+
+  x, y = sym("x"), sym("y")
+  root = expr("sqrt", x)
+  data = {"vars": ["x", "y"], "inherited": [], "assume": [], "bindings": [], "declarations": []}
+  for op, node in [
+    ("gradient", expr("+", root, y)),
+    ("jacobian", expr("matrix", root, y, value="1")),
+    ("hessian", expr("+", root, expr("^", y, expr("num", value="2")))),
+  ]:
+    request = {**data, "op": op, "es": [node]}
+    reply = calculate(request)
+    row = reply["rows"][0]
+    assert ("branch", "x>0") in [(c["origin"], c["source"]) for c in row["conditions"]]
+    assert "미확인" in "".join(reply["proof"])
+    for value in ("0", "1"):
+      request["declarations"] = [
+        {"key": "x", "kind": "scalar", "value": expr("num", value=value)}
+      ]
+      result = calculate(request)
+      if value == "0":
+        assert result["rows"][0]["status"] == "inapplicable"
+      else:
+        assert len(result["rows"]) == 2
+  for node in (
+    expr("sqrt", expr("^", x, expr("num", value="4"))),
+    expr("+", expr("*", x, x), expr("*", y, y)),
+  ):
+    assert not calculate({**data, "op": "gradient", "es": [node]})["rows"][0]["conditions"]

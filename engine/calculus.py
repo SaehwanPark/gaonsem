@@ -126,6 +126,35 @@ def components(f, variables, op):
   return "그래디언트", s.ImmutableMatrix([s.diff(f, x) for x in variables])
 
 
+def derivative_guards(answer, variables, guards, proof):
+  """Intersect sufficient domains of every component, including cancelled radicals."""
+  bounds = list(guards)
+  positive = set()
+  for origin, test in guards:
+    if origin != "domain" or not test.free_symbols.intersection(variables):
+      continue
+    if isinstance(test, (s.GreaterThan, s.LessThan)):
+      strict = test.strict
+      bounds.append(("branch", strict))
+      positive.add(strict.gts - strict.lts)
+      proof.append(
+        "미분 공식의 충분조건만 표시했습니다. 정의역 경계에서의 미분 가능성은 미확인입니다."
+      )
+  for entry in answer if isinstance(answer, s.MatrixBase) else [answer]:
+    denominator = s.denom(s.together(entry))
+    for factor in s.Mul.make_args(denominator):
+      base, exponent = factor.as_base_exp()
+      if not factor.free_symbols or (base in positive and exponent.is_positive):
+        continue
+      bound = s.Ne(base if exponent.is_positive else factor, 0)
+      if bound is not s.true and ("domain", bound) not in bounds:
+        bounds.append(("branch", bound))
+        proof.append(
+          "각 성분의 분모가 0이 아닌 곳에서 미분식을 사용합니다. 나머지 점은 미확인입니다."
+        )
+  return bounds
+
+
 def calculus(data, reader, ctx, guards):
   variables = [ctx.table.get(k, symbol(k)) for k in data["vars"]]
   node = data["es"][0]
@@ -149,6 +178,8 @@ def calculus(data, reader, ctx, guards):
     "열벡터 규약 · 야코비안의 행은 출력, 열은 입력 순서입니다.",
     "곱의 순서를 유지하며 전치와 곱의 미분을 적용했습니다. 행렬 기울기는 df = tr(Gᵀ dX)의 G입니다.",
   ]
+  if not matrix_vars:
+    guards = derivative_guards(answer, variables, guards, proof)
   if ctx.symmetric:
     proof.append(
       "대칭 가정 적용 · "

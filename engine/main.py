@@ -2,7 +2,7 @@ import json
 
 import sympy as s
 
-from .calculus import Context, calculus
+from .calculus import Context, calculus, derivative_guards
 from .core import (
   Reader,
   Unsupported,
@@ -46,16 +46,9 @@ def differentiate(f, x, order, guards, proof):
       [row(latex(df), "미분 불능점 미확인", guards, status="unresolved")],
       ["절댓값 안의 식이 0이 되는 점에서 좌우 미분계수를 확인하세요."],
     )
-  bounds = []
-  for origin, t in guards:
-    if origin == "domain" and isinstance(t, s.GreaterThan) and x in t.free_symbols:
-      bounds.append(("branch", s.Gt(t.lhs, t.rhs)))
-      proof.append("근호의 경계에서 양쪽 미분 가능성은 미확인입니다.")
-  denominator = s.denom(s.together(df))
-  if denominator.free_symbols:
-    bounds.append(("domain", s.Ne(denominator, 0)))
+  guards = derivative_guards(df, [x], guards, proof)
   proof.append(inline(x) + " 이외의 독립 기호를 상수로 두고 " + str(order) + "회 미분했습니다.")
-  return expression(df, guards + bounds, proof, "도함수")
+  return expression(df, guards, proof, "도함수")
 
 
 def calculate(data):
