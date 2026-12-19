@@ -17,6 +17,7 @@ from .core import (
   symbol,
   values,
 )
+from .limits import limits
 from .numeric import numeric
 from .optimization import optimize
 from .plot import graph
@@ -115,6 +116,8 @@ def calculate(data):
     return solved
   if op not in ("diff", "plot", "substitute"):
     f = substitute(f, bindings).doit()
+  if op == "limit":
+    return limits(f, variables[0], guards, data["options"])
   if op == "plot":
     return graph(f, variables[0], guards, data["plot"])
   if op == "numeric":

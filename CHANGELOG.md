@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.9.0 · 2026-12-19
+
+- [#57](https://github.com/SaehwanPark/gaonsem/pull/57) 극한에서 접근 방향별 값, 접근 불가, 진동과 미해결을 구분한다.
+
 ## 0.8.0 · 2026-12-19
 
 - [#56](https://github.com/SaehwanPark/gaonsem/pull/56) 삼각·역삼각·쌍곡함수와 역함수 주값, 탄젠트 극점 분리를 지원한다.

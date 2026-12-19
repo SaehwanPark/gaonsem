@@ -1,3 +1,4 @@
+import { optionValues } from "./options";
 import { conflict } from "./assumptions";
 import { shapes, declaration } from "./shapes";
 import { z } from "zod";
@@ -10,7 +11,7 @@ import {
   isCondition,
   display,
 } from "./parser";
-export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.8.0";
+export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.9.0";
 export const commands = {
   exact: "정확히 계산",
   simplify: "단순화",
@@ -18,6 +19,7 @@ export const commands = {
   factor: "인수분해",
   substitute: "대입",
   diff: "미분",
+  limit: "극한",
   gradient: "그래디언트",
   jacobian: "야코비안",
   hessian: "헤시안",
@@ -96,6 +98,7 @@ const slider = z.strictObject({ min: str, max: str, step: str, current: str });
 const settings = z.strictObject({
   op: z.enum(Object.keys(commands) as [Op, ...Op[]]),
   vars: z.array(str),
+  options: z.record(str, str).default({}),
   assume: str,
   bindings: str,
   digits: z.number().int(),
@@ -157,6 +160,7 @@ export function cell(
     settings: {
       op: "exact",
       vars: [],
+      options: {},
       assume: "",
       bindings: "",
       digits: 10,
@@ -537,6 +541,7 @@ export function prepare(c: Cell) {
     throw new Diagnostic("변수를 중복 선택할 수 없습니다.", 0, 1, "vars");
   const required = [
     "diff",
+    "limit",
     "solve",
     "plot",
     "gradient",
@@ -555,7 +560,7 @@ export function prepare(c: Cell) {
     bad("식 하나를 입력하거나 방정식 풀기를 선택하세요.", "source");
   if (required && (!vars.length || vars.some((v) => !all.includes(v))))
     bad(s.op === "solve" ? "풀 변수를 선택하세요." : "변수를 선택하세요.");
-  if (["diff", "plot"].includes(s.op) && vars.length !== 1)
+  if (["diff", "plot", "limit"].includes(s.op) && vars.length !== 1)
     bad("변수 한 개를 선택하세요.");
   const tests = constraints(s);
   if (!tests.every(isCondition))
@@ -615,6 +620,7 @@ export function prepare(c: Cell) {
       ),
     ),
     op: s.op,
+    options: optionValues(s.op, s.options),
     vars,
     assume,
     inherited,
