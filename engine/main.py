@@ -24,6 +24,7 @@ from .integrals import definite, multiple, primitive
 from .limits import limits
 from .matrices import basis_report, eigen_report, matrix_report
 from .numeric import numeric
+from .ode import solve_ode
 from .optimization import optimize
 from .plot import graph
 from .regions import solve_region
@@ -61,6 +62,8 @@ def differentiate(f, x, order, guards, proof):
 
 
 def calculate(data):
+  if data["op"] == "ode":
+    return solve_ode(data)
   if data.get("system") == "complex":
     return complex_calculation(data)
   ctx = Context(data.get("declarations", []))

@@ -164,9 +164,14 @@ function node(
 function binary(op: string, a: Expr, b: Expr) {
   return node(op, [a, b], a.start, b.end);
 }
-export function parse(source: string, field = "source"): Expr {
+export type Dynamics = { time: string; states: string[] };
+export function parse(
+  source: string,
+  field = "source",
+  dynamics?: Dynamics,
+): Expr {
   try {
-    return read(source);
+    return read(source, dynamics);
   } catch (e) {
     if (e instanceof Diagnostic)
       throw new Diagnostic(e.message, e.start, e.end, field);
@@ -175,7 +180,7 @@ export function parse(source: string, field = "source"): Expr {
     throw e;
   }
 }
-function read(source: string) {
+function read(source: string, dynamics?: Dynamics) {
   const tokens = tokenize(source);
   let i = 0;
   const delimiters: string[] = [];
@@ -243,6 +248,21 @@ function read(source: string) {
         end,
         t === "π" ? "pi" : t === "ⅈ" ? "i" : "e",
       );
+    }
+    if (dynamics?.states.includes(t)) {
+      take();
+      let order = 0;
+      while (["'", "′", "″", "\\prime"].includes(peek()))
+        order += take().text === "″" ? 2 : 1;
+      if (order > 2) fail("도함수는 2차까지 입력하세요.");
+      const arg =
+        peek() === "("
+          ? group("(", ")")
+          : node("sym", [], start, end, dynamics.time);
+      const call = node("call", [arg], start, tokens[i - 1].end, t);
+      return order
+        ? node("prime", [call], start, call.end, String(order))
+        : call;
     }
     if (symbol(t)) {
       take();
@@ -434,6 +454,16 @@ export function tex(e: Expr, parent = 0): string {
       return value === "pi" ? "\\pi " : "\\mathrm{e}";
     case "num":
       return value;
+    case "call":
+      return value + "\\left(" + tex(a) + "\\right)";
+    case "prime":
+      return (
+        a.value +
+        "'".repeat(Number(value)) +
+        "\\left(" +
+        tex(a.args[0]) +
+        "\\right)"
+      );
     case "sym":
       return display(value);
     case "/":

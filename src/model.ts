@@ -1,4 +1,4 @@
-import { optionValues } from "./options";
+import { dynamics, optionValues } from "./options";
 import { conflict } from "./assumptions";
 import { shapes, declaration } from "./shapes";
 import { z } from "zod";
@@ -14,6 +14,7 @@ import {
 export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.27.0";
 export const commands = {
   exact: "정확히 계산",
+  ode: "상미분방정식",
   root: "수치 근 찾기",
   inequality: "부등식 풀이",
   svd: "특이값·의사역행렬",
@@ -451,7 +452,12 @@ function imaginary(e: Expr): Expr {
   if (e.op === "sym" && e.value === "i") return { ...e, op: "const" };
   return { ...e, args: e.args.map(imaginary) };
 }
-function splitList(s: string, field: string, complex = false) {
+function splitList(
+  s: string,
+  field: string,
+  complex = false,
+  context?: ReturnType<typeof dynamics>,
+) {
   const list: Expr[] = [];
   if (!s.trim()) return list;
   let offset = 0,
@@ -464,7 +470,7 @@ function splitList(s: string, field: string, complex = false) {
       (!brackets && s[i - 1] !== "\\" && ",;\n".includes(s[i]))
     ) {
       try {
-        const expr = parse(s.slice(offset, i), field);
+        const expr = parse(s.slice(offset, i), field, context);
         list.push(...items(complex ? imaginary(expr) : expr));
       } catch (e) {
         if (e instanceof Diagnostic)
@@ -482,7 +488,12 @@ function splitList(s: string, field: string, complex = false) {
   return list;
 }
 export function expressions(c: Cell) {
-  const es = splitList(c.source, "source", c.settings.system === "complex");
+  const es = splitList(
+    c.source,
+    "source",
+    c.settings.system === "complex",
+    dynamics(c.settings.op, c.settings.options),
+  );
   if (!es.length) throw new Diagnostic("수식을 입력하세요.");
   return es;
 }
@@ -619,7 +630,16 @@ export function prepare(c: Cell) {
         "assume",
       );
   } else if (s.op === "complex") bad("복소수 범위를 선택하세요.", "system");
-  if (s.op === "root") {
+  const context = dynamics(s.op, s.options);
+  const boundary = context
+    ? splitList(s.options.boundary ?? "", "boundary", false, context)
+    : [];
+  if (context) {
+    if (es.length !== context.states.length || !es.every((e) => e.op === "="))
+      bad("함수마다 도함수가 있는 등식을 입력하세요.", "source");
+    if (!boundary.every((e) => e.op === "="))
+      bad("조건은 y(0)=1처럼 입력하세요.", "boundary");
+  } else if (s.op === "root") {
     if (es.some((e) => isCondition(e) && e.op !== "="))
       bad("식 또는 등식을 입력하세요.", "source");
     if (es.length !== vars.length)
@@ -706,6 +726,8 @@ export function prepare(c: Cell) {
         Object.entries(s.table).filter(([k]) => all.includes(k)),
       ),
     ),
+    boundary,
+    context,
     system: s.system,
     op: s.op,
     options: optionValues(s.op, s.options),

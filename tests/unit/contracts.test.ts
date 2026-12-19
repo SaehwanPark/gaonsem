@@ -307,3 +307,12 @@ test("반복 적분 경계는 현재 변수나 소거한 변수에 의존할 수
     prepare(cell("1", { op: "multiple", options: { hi0: "1-x" } })).options.hi0,
   ).toMatchObject({ op: "-" });
 });
+
+test("선언한 함수의 도함수와 조건은 곱셈으로 보내지 않는다", () => {
+  const payload = prepare(
+    cell("y′=2y(t)", { op: "ode", options: { boundary: "y(0)=3" } }),
+  );
+  expect(payload.es[0].args[0].op).toBe("prime");
+  expect(payload.boundary[0].args[0].op).toBe("call");
+  expect(parse("y(t)").op).toBe("*");
+});

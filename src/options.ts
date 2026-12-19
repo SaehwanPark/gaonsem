@@ -6,6 +6,7 @@ type Field = {
   initial: string;
   choices?: readonly string[];
   endpoint?: boolean;
+  raw?: boolean;
   matrix?: boolean;
   vector?: boolean;
   optional?: boolean;
@@ -46,6 +47,11 @@ const optimize: Field[] = [
   },
 ];
 const fields: Record<string, Field[]> = {
+  ode: [
+    { key: "time", label: "독립변수", initial: "t", raw: true },
+    { key: "states", label: "미지 함수", initial: "y", raw: true },
+    { key: "boundary", label: "초기·경계 조건", initial: "", raw: true },
+  ],
   minimize: optimize,
   maximize: optimize,
   root: [
@@ -163,6 +169,10 @@ export function optionValues(op: string, options: Record<string, string>) {
   for (const f of parameters(op, options)) {
     const raw = (options[f.key] ?? f.initial).trim();
     if (f.optional && !raw) continue;
+    if (f.raw) {
+      values[f.key] = raw;
+      continue;
+    }
     if (f.choices) {
       if (!f.choices.includes(raw))
         throw new Diagnostic(
@@ -221,4 +231,22 @@ export function optionValues(op: string, options: Record<string, string>) {
     }
   }
   return values;
+}
+
+export function dynamics(op: string, options: Record<string, string>) {
+  if (op !== "ode") return undefined;
+  const time = (options.time ?? "t").trim();
+  const states = (options.states ?? "y").split(",").map((v) => v.trim());
+  if (
+    !/^[a-zA-Z]$/.test(time) ||
+    states.length !== 1 ||
+    states.some((v) => v === time || !/^[a-zA-Z]$/.test(v))
+  )
+    throw new Diagnostic(
+      "독립변수와 미지 함수는 서로 다른 영문자 한 글자로 입력하세요.",
+      0,
+      1,
+      "states",
+    );
+  return { time, states };
 }
