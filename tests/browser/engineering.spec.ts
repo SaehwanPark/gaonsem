@@ -103,3 +103,37 @@ test("단측 스펙트럼과 미정의 위상", async ({ page }) => {
   await expect(rows.first().locator("td").last()).toHaveText("미정의");
   await expect(c.locator(".series")).toContainText("Hz");
 });
+test("입출력에서 가려진 불안정한 내부 모드를 제목에서도 구별한다", async ({
+  page,
+}) => {
+  const c = page.locator("article");
+  await command(c, "control");
+  await c.getByLabel("선형계 표현").selectOption("상태행렬 A");
+  await c.locator(".source").fill("[-1,0;0,1]");
+  await c.getByLabel("입력 B").fill("[1;0]");
+  await c.getByLabel("출력 C").fill("[1,0]");
+  await run(c);
+  await expect(c.locator("h3")).toContainText("입출력 안정 · 내부 불안정");
+  await expect(c.locator(".result")).toContainText("가려진 내부 모드");
+});
+test("보드 선도와 공진점의 선 분리", async ({ page }) => {
+  const c = page.locator("article");
+  await command(c, "control");
+  await c.locator(".source").fill("1/(s+1)");
+  await run(c);
+  await expect(c.locator(".series")).toHaveCount(3);
+  await expect(c.locator(".conclusion .math").last()).toHaveAttribute(
+    "data-tex",
+    /-45/,
+  );
+  await c.locator(".source").fill("(s^2+1)/(s^2+1)");
+  await run(c);
+  await expect(c.locator("h3")).toContainText(
+    "입출력 안정 · 내부 안정성 별도 확인",
+  );
+  await expect(c.locator(".result")).toContainText("허수축 극점");
+  await c.locator(".source").fill("1/(s^2+1)");
+  await run(c);
+  await expect(c.locator("h3")).toContainText("허수축");
+  await expect(c.locator(".series").nth(1).locator("polyline")).toHaveCount(2);
+});

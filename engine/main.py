@@ -5,6 +5,7 @@ import sympy as s
 from .bellman import bellman
 from .calculus import Context, calculus, derivative_guards
 from .complexes import complex_calculation
+from .control import control
 from .core import (
   Reader,
   Unsupported,
@@ -89,6 +90,13 @@ def calculate(data):
   reader = Reader(ctx.table)
   reader.guards.extend(ctx.guards)
   op = data["op"]
+  transfer_axis = None
+  if op == "control" and data["options"]["representation"] == "전달함수 G(s)":
+    # A real symbol would discard factors such as s²+1 before pole analysis.
+    if ctx.table.get("s", symbol("s")).is_Matrix:
+      raise Unsupported("전달함수의 s는 스칼라 변수입니다.")
+    transfer_axis = s.Symbol("s", complex=True)
+    reader.table = {**reader.table, "s": transfer_axis}
   for guard in data["inherited"]:
     reader.guard(reader.read(guard["expr"]), guard["origin"])
   for test in data["assume"]:
@@ -200,6 +208,8 @@ def calculate(data):
     return fourier(f, guards, data["options"])
   if op == "dft":
     return spectrum(f, guards, data.get("sample"), data["options"])
+  if op == "control":
+    return control(f, guards, data["options"], transfer_axis)
   if op == "integrate":
     return primitive(f, variables[0], guards)
   if op == "multiple":
