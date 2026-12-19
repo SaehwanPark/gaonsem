@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.49.0 · 2026-12-19
+
+- [#97](https://github.com/SaehwanPark/gaonsem/pull/97) 함수 곡면을 회전·확대하고 고정 축의 단면과 좌표표, 같은 격자의 등고선을 함께 살필 수 있습니다.
+
 ## 0.48.0 · 2026-12-19
 
 - [#96](https://github.com/SaehwanPark/gaonsem/pull/96) 두 축의 등고선·등식·부등식 공통 영역과 최적점을 겹쳐 보고 SVG로 저장할 수 있습니다.

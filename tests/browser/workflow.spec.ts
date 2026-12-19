@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test, expect, type Locator } from "@playwright/test";
 import { cell, documentFile, type Op } from "../../src/model";
 async function command(c: Locator, op: Op) {
@@ -204,4 +205,95 @@ test("단위원, 열린 경계, 최적점 등고선과 SVG 저장", async ({ pag
   const file = page.waitForEvent("download");
   await c.getByText("SVG 저장").click();
   expect((await file).suggestedFilename()).toContain(".svg");
+});
+test("곡면 회전과 단면을 저장하고 다시 열어 SVG와 좌표표 확인", async ({
+  page,
+}) => {
+  const c = page.locator("article");
+  await command(c, "surface");
+  await c.locator(".source").fill("x^2+y^2");
+  await run(c);
+  await expect(c.locator(".mesh path")).toHaveCount(3200);
+  await expect(c.locator(".contour")).toContainText("표본 최저점 (0, 0)");
+  await c.getByLabel("곡면 회전").press("ArrowRight");
+  await c.getByLabel("고정 좌표").fill("30");
+  await expect(c.locator(".surface output")).toHaveText("x = 1");
+  expect(
+    (await c.locator(".surface .series svg").boundingBox())?.height,
+  ).toBeGreaterThan(150);
+  await c.locator(".surface summary").click();
+  await expect(
+    c.locator(".surface .dataset tbody tr").nth(20).locator("td").last(),
+  ).toHaveText("1");
+  const saved = page.waitForEvent("download");
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  const path = await (await saved).path();
+  await page.locator("header input[type=file]").setInputFiles(path);
+  await expect(c.locator(".result")).toContainText("저장 당시");
+  await expect(c.getByLabel("곡면 회전")).toHaveValue("39");
+  await expect(c.getByLabel("고정 좌표")).toHaveValue("30");
+  const drawing = page.waitForEvent("download");
+  await c.getByText("곡면 SVG 저장").click();
+  const savedDrawing = await drawing;
+  expect(savedDrawing.suggestedFilename()).toContain(".svg");
+  const xml = await readFile(await savedDrawing.path(), "utf8");
+  expect(
+    await page.evaluate((text) => {
+      const doc = new DOMParser().parseFromString(text, "image/svg+xml");
+      return [
+        doc.querySelectorAll(".mesh path").length,
+        doc.querySelectorAll("linearGradient stop").length,
+        ...Array.from(doc.querySelectorAll("text"), (t) => t.textContent),
+      ];
+    }, xml),
+  ).toEqual([3200, 5, "x", "y", "z", "높이 z", "0", "8"]);
+  await c.getByText("시점 초기화").click();
+  await expect(c.getByLabel("곡면 회전")).toHaveValue("38");
+});
+
+test("곡면과 단면은 극점을 가로지르지 않고 단위원 밖을 비운다", async ({
+  page,
+}) => {
+  const c = page.locator("article");
+  await command(c, "surface");
+  await c.locator(".source").fill("1/(x-y)");
+  await run(c);
+  await expect(c.locator(".surface .series polyline")).toHaveCount(2);
+  await c.getByLabel("고정 축").selectOption("y");
+  await expect(c.locator(".surface output")).toHaveText("y = 0");
+  await expect(c.locator(".surface .series polyline")).toHaveCount(2);
+  expect(await c.locator(".mesh path").count()).toBeLessThan(3200);
+  await c.locator(".source").fill("1/(x-y-1/40)^2");
+  await run(c);
+  await expect(c.locator(".surface .series polyline")).toHaveCount(2);
+  expect(await c.locator(".mesh path").count()).toBeLessThan(3200);
+  await c.locator(".source").fill("sqrt(1-x^2-y^2)");
+  await run(c);
+  await c.getByLabel("고정 좌표").press("End");
+  await expect(c.locator(".surface")).toContainText("유효 표본이 없습니다");
+  await c.locator(".surface summary").click();
+  await expect(
+    c
+      .locator(".surface .dataset tbody td:last-child")
+      .filter({ hasText: "미정의" }),
+  ).toHaveCount(41);
+});
+
+test("높이 차이가 큰 곡면도 단면과 축을 유한한 좌표로 그린다", async ({
+  page,
+}) => {
+  const c = page.locator("article");
+  await command(c, "surface");
+  await c.locator(".source").fill("10^308*y+x");
+  await run(c);
+  await c.getByLabel("고정 축").selectOption({ label: "x 고정" });
+  await expect(c.locator(".surface .series svg")).toContainText(/e\+?308/);
+  await expect(c.locator(".surface .series polyline").first()).toBeVisible();
+  const svgs = c.locator(".surface svg");
+  await expect(svgs).toHaveCount(2);
+  expect(
+    await svgs.evaluateAll((elements) =>
+      elements.some((svg) => /NaN|Infinity/.test(svg.outerHTML)),
+    ),
+  ).toBe(false);
 });
