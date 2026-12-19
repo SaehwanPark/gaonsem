@@ -61,3 +61,59 @@ def test_continuous_probabilities_and_inverse():
         assert abs(z - 2.228139) < 1e-6
   with pytest.raises(Unsupported, match="자유도"):
     distribution(s.S.Zero, [], {"family": "t", "measure": "확률·밀도", "df": num(0)})
+
+
+def node(op, *args, value=""):
+  return {"op": op, "value": value, "args": list(args)}
+
+
+def test_zero_probability_removes_an_undefined_outcome_only_under_its_condition():
+  from engine.core import symbol
+  from engine.moments import moments
+
+  x = symbol("x")
+  guard = [("domain", s.Ne(x, 0))]
+
+  def reciprocal(p):
+    return moments(1 / x, guard, {"law": "베르누이", "p": p})["rows"]
+
+  for answer in reciprocal(node("sym", value="p")):
+    assert any(c["source"] == "p=1" for c in answer["conditions"])
+  assert [r["answer"] for r in reciprocal(num(1))] == ["1", "0"]
+  assert reciprocal(num(0))[0]["status"] == "undefined"
+
+
+def test_moments_normalization_covariance_and_divergence():
+  from engine.core import symbol
+  from engine.moments import moments
+
+  x = symbol("x")
+  var = node("sym", value="x")
+  r = moments(x, [], {"law": "베르누이", "p": node("sym", value="p")})
+  assert r["rows"][0]["answer"] == "p" and len(r["rows"][0]["conditions"]) == 2
+  for prob in (0, 1):
+    assert moments(x, [], {"law": "베르누이", "p": num(prob)})["rows"][1]["answer"] == "0"
+  opts = {"law": "밀도", "lo": num(0), "hi": num(1), "density": node("*", num(2), var)}
+  r = moments(x, [], opts)
+  assert [v["values"][0]["source"] for v in r["rows"]] == ["(2/3)", "(1/18)"]
+  r = moments(
+    x, [], dict(opts, lo=num(1), hi="inf", density=node("/", num(1), node("^", var, num(2))))
+  )
+  assert "발산" in r["title"]
+  r = moments(
+    x,
+    [],
+    {
+      "law": "결합표",
+      "joint": node("matrix", *map(num, [0, 0, "0.5", 1, 1, "0.5"]), value="3"),
+    },
+  )
+  assert r["rows"][-1]["values"][0]["source"] == "(1/4)"
+  for weights, diagnostic in [([0, -1, 1, 2], "음수"), ([0, 1, 1, 1], "합")]:
+    r = moments(
+      x, [], {"law": "확률표", "distribution": node("matrix", *map(num, weights), value="2")}
+    )
+    assert diagnostic in r["title"]
+  assert (
+    moments(x**2, [], {"law": "정규", "mu": num(0), "sd": num(1)})["rows"][1]["answer"] == "2"
+  )

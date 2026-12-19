@@ -15,6 +15,7 @@ import {
 export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.34.0";
 export const commands = {
   exact: "정확히 계산",
+  moments: "기댓값·분산·공분산",
   distribution: "확률분포·분위수",
   data: "CSV·표 자료",
   bellman: "벨만 가치·정책",
