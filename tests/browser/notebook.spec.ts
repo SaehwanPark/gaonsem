@@ -366,8 +366,10 @@ test("미지원 함수와 인수 오류는 워커 생성 전에 위치를 표시
     .toBe(5);
   await input.fill("");
   await c.getByText("수식", { exact: true }).click();
-  await c.locator("math-field").click();
-  await page.keyboard.type("det(A)");
+  const editor = c.locator("math-field");
+  await editor.click();
+  await expect(editor).toBeFocused();
+  await editor.pressSequentially("det(A)");
   await expect(c.locator(".error")).toContainText("곱셈");
   await c.locator(".error").click();
   await expect(input).toBeFocused();
