@@ -47,6 +47,29 @@ const optimize: Field[] = [
   },
 ];
 const fields: Record<string, Field[]> = {
+  phase: [
+    { key: "states", label: "상태 순서", initial: "x,y", raw: true },
+    {
+      key: "equilibrium",
+      label: "평형점 (비우면 탐색)",
+      initial: "[0;0]",
+      matrix: true,
+      optional: true,
+    },
+    {
+      key: "paths",
+      label: "초기점 · 열마다 한 점",
+      initial: "[1,-1;1,0]",
+      matrix: true,
+    },
+    { key: "duration", label: "진행 시간", initial: "2π" },
+    {
+      key: "bounds",
+      label: "축 범위 [왼쪽,오른쪽;아래,위]",
+      initial: "[-2,2;-2,2]",
+      matrix: true,
+    },
+  ],
   ivp: [
     { key: "time", label: "독립변수", initial: "t", raw: true },
     { key: "states", label: "상태 순서", initial: "y", raw: true },
@@ -242,12 +265,18 @@ export function optionValues(op: string, options: Record<string, string>) {
 }
 
 export function dynamics(op: string, options: Record<string, string>) {
-  if (op !== "ode" && op !== "ivp") return undefined;
+  if (op !== "ode" && op !== "ivp" && op !== "phase") return undefined;
   const time = (options.time ?? "t").trim();
-  const states = (options.states ?? "y").split(",").map((v) => v.trim());
+  const states = (options.states ?? (op === "phase" ? "x,y" : "y"))
+    .split(",")
+    .map((v) => v.trim());
   if (
     !/^[a-zA-Z]$/.test(time) ||
-    (op === "ode" ? states.length !== 1 : states.length > 6) ||
+    (op === "ode"
+      ? states.length !== 1
+      : op === "phase"
+        ? states.length !== 2
+        : states.length > 6) ||
     new Set(states).size !== states.length ||
     states.some((v) => v === time || !/^[a-zA-Z]$/.test(v))
   )

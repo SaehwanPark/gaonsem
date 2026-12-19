@@ -89,3 +89,28 @@ test("시간 경로와 상태 표본을 함께 선택한다", async ({ page }) =
   await c.getByLabel("표본 선택").press("Home");
   await expect(c.locator(".series tbody td").last()).toHaveText("1");
 });
+
+test("위상도의 닫힌 궤적과 잘못된 평형점", async ({ page }) => {
+  const c = page.locator("article");
+  await command(c, "phase");
+  await c.locator(".source").fill("x′=y\ny′=-x");
+  await run(c);
+  await expect(c.locator("h3")).toContainText("미확인");
+  await expect(c.locator(".plane polyline")).toHaveCount(2);
+  expect((await c.locator(".plane svg").boundingBox())?.height).toBeGreaterThan(
+    200,
+  );
+  await c.getByLabel("축 범위", { exact: false }).fill("[-3,3;-2,2]");
+  await c.getByLabel("평형점 (비우면 탐색)").fill("");
+  await run(c);
+  await expect(c.locator(".plane circle")).toHaveCount(3);
+  await expect(c.locator(".plane [marker-end]").first()).toBeVisible();
+  await page.getByRole("button", { name: "내보내기", exact: true }).click();
+  await expect(page.getByRole("dialog").locator("textarea")).toHaveValue(
+    /진행 순서별 좌표/,
+  );
+  await page.keyboard.press("Escape");
+  await c.getByLabel("평형점 (비우면 탐색)").fill("[1;0]");
+  await run(c);
+  await expect(c.locator("h3")).toHaveText("평형점 아님");
+});

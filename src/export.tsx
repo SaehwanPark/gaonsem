@@ -82,6 +82,44 @@ export function markdown(
   if (c.approx) out.push("근사 입력 · 정확도 미확인");
   if (c.snapshot?.stale) return out.concat("재계산 필요").join("\n\n");
   if (c.snapshot) out.push("**" + c.snapshot.result.title + "**");
+  const plane = c.snapshot?.result.plane;
+  if (plane && all) {
+    const [a, b, d, e] = plane.range;
+    const [x, y] = plane.axes.map((name) => name.replace(/[|\r\n]/g, " "));
+    out.push(
+      "평면 · " +
+        x +
+        " [" +
+        a +
+        ", " +
+        b +
+        "] · " +
+        y +
+        " [" +
+        d +
+        ", " +
+        e +
+        "]",
+    );
+    if (plane.points.length)
+      out.push(
+        "표시점 · " +
+          plane.points.map((p) => "(" + p.join(", ") + ")").join(", "),
+      );
+    for (const curve of plane.curves) {
+      out.push(
+        curve.label +
+          " · 진행 순서별 좌표 (근사)\n\n" +
+          [
+            "| 표본 | " + x + " | " + y + " |",
+            "| ---: | ---: | ---: |",
+            ...curve.points.map(
+              ([u, v], i) => "| " + i + " | " + u + " | " + v + " |",
+            ),
+          ].join("\n"),
+      );
+    }
+  }
   const g = c.snapshot?.result.graph;
   if (g) {
     const axis =

@@ -1,3 +1,4 @@
+import { PlanePlot } from "./PlanePlot";
 import { SeriesChart } from "./SeriesChart";
 import { Copy, CheckCircle2, GitBranch } from "lucide-react";
 import { type Selection, precision } from "./export";
@@ -205,6 +206,7 @@ export function ResultView({
           )}
         </div>
       ))}
+      {result.plane && <PlanePlot plane={result.plane} />}
       {result.chart && <SeriesChart key={snap.id} chart={result.chart} />}
       {result.graph && (
         <>

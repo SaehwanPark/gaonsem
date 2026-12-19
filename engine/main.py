@@ -27,6 +27,7 @@ from .matrices import basis_report, eigen_report, matrix_report
 from .numeric import numeric
 from .ode import solve_ode
 from .optimization import optimize
+from .phase import phase
 from .plot import graph
 from .regions import solve_region
 from .roots import roots
@@ -63,6 +64,8 @@ def differentiate(f, x, order, guards, proof):
 
 
 def calculate(data):
+  if data["op"] == "phase":
+    return phase(data)
   if data["op"] == "ivp":
     return ivp(data)
   if data["op"] == "ode":
