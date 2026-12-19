@@ -27,3 +27,50 @@ def test_descriptive_statistics_original_scale_and_missing_rows():
   assert "상수 열" in describe(x.row_join(s.ones(3, 1)), [], None)["rows"][-1]["label"]
   assert "미정의" in str(describe(s.Matrix([1]), [], None))
   assert describe(x.T, [], None)["rows"][0]["answer"] == "3"
+
+
+def num(n):
+  return {"op": "num", "value": str(n), "args": []}
+
+
+def test_significance_is_compared_exactly_for_binomial_and_level_keeps_its_exponent():
+  import mpmath as mp
+
+  from engine.inference import confidence_level, hypothesis
+
+  with mp.workdps(45):
+    assert confidence_level(mp.mpf("0.999999999999")) == "1.0e-10%"
+    assert confidence_level(mp.mpf("1e-12")) == "99.9999999999%"
+  opts = {"method": "정확 이항", "alt": "좌측", "p0": num("0.5"), "trials": num(3)}
+  at = hypothesis(s.S.Zero, [], None, dict(opts, alpha=num("0.125")))
+  below = hypothesis(s.S.Zero, [], None, dict(opts, alpha=num("0.124" + "9" * 50)))
+  assert at["title"].endswith("가설 기각") and below["title"].endswith("가설 비기각")
+
+
+def test_hypotheses_tail_and_interval():
+  import pytest
+
+  from engine.core import Unsupported
+  from engine.inference import hypothesis
+
+  opts = {"alpha": num("0.05"), "null": num(2), "alt": "양측", "method": "한 표본 t"}
+  x = s.Matrix([1, 2, 3])
+  r = hypothesis(x, [], None, opts)
+  values = answers(r)
+  assert values["검정통계량 t"] == "0" and values["자유도"] == "2"
+  assert float(values["p값 · 근사"]) == 1
+  assert abs(float(r["rows"][-1]["answer"]) - (2 + 4.302653 / 3**0.5)) < 1e-6
+  welch = hypothesis(
+    x.row_join(2 * x - s.ones(3, 1) * 2), [], None, dict(opts, method="Welch t", null=num(0))
+  )
+  assert answers(welch)["자유도"] == s.latex(s.Rational(50, 17))
+  assert answers(welch)["검정통계량 t"] == "0"
+  paired = hypothesis((x * 2).row_join(x), [], None, dict(opts, method="대응표본 t"))
+  assert paired["rows"] == r["rows"]
+  binomial = hypothesis(
+    s.S.Zero, [], None, dict(opts, method="정확 이항", alt="좌측", p0=num("0.5"), trials=num(3))
+  )
+  assert answers(binomial)["p값"] == s.latex(s.Rational(1, 8))
+  for data in [s.Matrix([1]), s.ones(3, 1)]:
+    with pytest.raises(Unsupported):
+      hypothesis(data, [], None, opts)

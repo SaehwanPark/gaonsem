@@ -65,6 +65,11 @@ function Next({
       {r.values.length > 1 && (
         <MathText text={(v.label ? v.label + "=" : "") + v.latex} />
       )}
+      {r.sample && r.sample.columns.length <= 2 && (
+        <button type="button" onClick={() => follow(r, v, "test")}>
+          가설검정
+        </button>
+      )}
       {r.sample && (
         <button type="button" onClick={() => follow(r, v, "stats")}>
           기술통계

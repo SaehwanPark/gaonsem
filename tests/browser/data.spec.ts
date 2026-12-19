@@ -122,3 +122,26 @@ test("결측 제외 뒤 표본분산과 열 간 상관계수", async ({ page }) 
       .locator(".conclusion .math"),
   ).toHaveAttribute("data-tex", "-1");
 });
+test("한 표본 t와 좌측 정확 이항 검정", async ({ page }) => {
+  const c = page.locator("article");
+  await command(c, "test");
+  await c.locator(".source").fill("[1,2,3]");
+  await c.getByLabel("귀무 평균").fill("2");
+  await run(c);
+  await expect(c.locator("h3")).toContainText("비기각");
+  await expect(c.locator(".result")).toContainText("95% 신뢰구간");
+  await c.getByLabel("유의수준").fill("0.999999999999");
+  await run(c);
+  await expect(c.locator(".result")).toContainText("1.0e-10% 신뢰구간");
+  await c.getByLabel("유의수준").fill("0.05");
+  await c.getByLabel("검정 방법").selectOption("정확 이항");
+  await c.getByLabel("대립가설 방향").selectOption("좌측");
+  await c.locator(".source").fill("0");
+  await run(c);
+  await expect(
+    c
+      .locator(".answer")
+      .filter({ hasText: "p값" })
+      .locator(".conclusion .math"),
+  ).toHaveAttribute("data-tex", /frac.*1.*8/);
+});

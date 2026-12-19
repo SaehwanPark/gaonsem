@@ -47,6 +47,67 @@ const optimize: Field[] = [
   },
 ];
 const fields: Record<string, Field[]> = {
+  test: [
+    {
+      key: "method",
+      label: "검정 방법",
+      initial: "한 표본 t",
+      choices: ["한 표본 t", "Welch t", "대응표본 t", "정확 이항"],
+    },
+    {
+      key: "alt",
+      label: "대립가설 방향",
+      initial: "양측",
+      choices: ["양측", "좌측", "우측"],
+    },
+    { key: "alpha", label: "유의수준", initial: "0.05" },
+    {
+      key: "null",
+      label: "귀무 평균",
+      initial: "0",
+      when: ["method", "한 표본 t"],
+    },
+    {
+      key: "null",
+      label: "귀무 평균 차",
+      initial: "0",
+      when: ["method", "Welch t"],
+    },
+    {
+      key: "null",
+      label: "귀무 평균 차",
+      initial: "0",
+      when: ["method", "대응표본 t"],
+    },
+    {
+      key: "other",
+      label: "둘째 표본 (두 열이면 생략)",
+      initial: "",
+      matrix: true,
+      optional: true,
+      when: ["method", "Welch t"],
+    },
+    {
+      key: "other",
+      label: "둘째 표본 (두 열이면 생략)",
+      initial: "",
+      matrix: true,
+      optional: true,
+      when: ["method", "대응표본 t"],
+    },
+    {
+      key: "p0",
+      label: "귀무 비율",
+      initial: "1/2",
+      when: ["method", "정확 이항"],
+    },
+    {
+      key: "trials",
+      label: "시행 수 (성공 횟수 입력 시)",
+      initial: "3",
+      when: ["method", "정확 이항"],
+    },
+  ],
   moments: [
     {
       key: "law",
