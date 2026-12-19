@@ -104,3 +104,61 @@ def test_regression_covariance_and_identification():
     regression(x.row_join(y), [], None, opts)
   assert "부족" in regression(s.Matrix([[1, 2], [2, 3]]), [], None, opts)["title"]
   assert "상수 반응" in str(regression(x.col(1).row_join(s.ones(3, 1)), [], None, opts))
+
+
+def expr(op, *args, value=""):
+  return {"op": op, "value": value, "args": list(args)}
+
+
+def test_likelihood_information_and_open_bound():
+  from engine.likelihood import likelihood
+
+  x, p = expr("sym", value="x"), expr("sym", value="p")
+  bernoulli = expr(
+    "+",
+    expr("*", x, expr("ln", p)),
+    expr("*", expr("-", num(1), x), expr("ln", expr("-", num(1), p))),
+  )
+  opts = {
+    "parameters": "p",
+    "method": "기호",
+    "lo": num(0),
+    "hi": num(1),
+    "edge": "포함",
+    "loglik": bernoulli,
+  }
+  r = likelihood(s.Matrix([1, 0, 1, 1]), [], None, opts)
+  assert r["rows"][0]["conditions"] == r["rows"][1]["conditions"]
+  assert sum(c["origin"] == "domain" for c in r["rows"][1]["conditions"]) == 2
+  assert answers(r)["추정치 p"] == s.latex(s.Rational(3, 4))
+  assert answers(r)["추정점의 점수"] == "0"
+  assert answers(r)["관측정보 역수"] == s.latex(s.Rational(3, 64))
+  r = likelihood(s.ones(4, 1), [], None, opts)
+  assert any(c["source"] == "p<=1" for c in r["rows"][1]["conditions"])
+  assert "경계해" in r["title"] and "표준오차" not in answers(r)
+  assert "미도달" in likelihood(s.ones(4, 1), [], None, dict(opts, edge="제외"))["title"]
+  # A wider user box cannot extend a probability past 1 even with no failures.
+  wide = likelihood(s.ones(4, 1), [], None, dict(opts, hi=num(2)))
+  assert answers(wide)["추정치 p"] == "1"
+  assert "표준오차" not in answers(wide)
+  numeric = likelihood(
+    s.ones(4, 1),
+    [],
+    None,
+    dict(
+      opts, method="수치", box=expr("matrix", num(0), num(2), value="2"), initial=num("0.5")
+    ),
+  )
+  assert "경계 부근" in numeric["title"]
+  assert "미제공" in numeric["rows"][-1]["label"]
+  opts.update(
+    method="수치",
+    box=expr("matrix", num(0), num(4), value="2"),
+    initial=num("0.8"),
+    loglik=expr("-", expr("ln", p), expr("*", p, x)),
+  )
+  r = likelihood(s.Matrix([1, 2, 3]), [], None, opts)
+  assert "수렴" in r["title"] and "미수렴" not in r["title"]
+  assert "0.5" in answers(r)["추정 후보 · 근사"] or "0.499999" in answers(r)["추정 후보 · 근사"]
+  opts.update(loglik=expr("*", num(0), p))
+  assert "미제공" in likelihood(s.Matrix([1, 2, 3]), [], None, opts)["rows"][-1]["label"]

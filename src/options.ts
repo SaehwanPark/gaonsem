@@ -47,6 +47,54 @@ const optimize: Field[] = [
   },
 ];
 const fields: Record<string, Field[]> = {
+  mle: [
+    {
+      key: "loglik",
+      label: "행별 로그우도 · 관측값 x",
+      initial: "x*ln(p)+(1-x)*ln(1-p)",
+    },
+    { key: "parameters", label: "모수 순서", initial: "p", raw: true },
+    {
+      key: "method",
+      label: "추정 방법",
+      initial: "기호",
+      choices: ["기호", "수치"],
+    },
+    {
+      key: "lo",
+      label: "모수 하한",
+      initial: "0",
+      endpoint: true,
+      when: ["method", "기호"],
+    },
+    {
+      key: "hi",
+      label: "모수 상한",
+      initial: "1",
+      endpoint: true,
+      when: ["method", "기호"],
+    },
+    {
+      key: "box",
+      label: "모수별 [하한, 상한]",
+      initial: "[0,1]",
+      matrix: true,
+      when: ["method", "수치"],
+    },
+    {
+      key: "edge",
+      label: "모수 경계",
+      initial: "포함",
+      choices: ["포함", "제외"],
+    },
+    {
+      key: "initial",
+      label: "추정 초기값",
+      initial: "1/2",
+      vector: true,
+      when: ["method", "수치"],
+    },
+  ],
   ols: [
     {
       key: "response",
