@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.21.0 · 2026-12-19
+
+- [#69](https://github.com/SaehwanPark/gaonsem/pull/69) 축소 SVD와 절단 의사역행렬, 수치 랭크와 최소노름해를 표시한다.
+
 ## 0.20.0 · 2026-12-19
 
 - [#68](https://github.com/SaehwanPark/gaonsem/pull/68) 피벗 LU와 축소 QR의 재구성 및 선형계 잔차를 제공한다.
