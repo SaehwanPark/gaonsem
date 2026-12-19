@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.7.0 · 2026-12-19
+
+- [#55](https://github.com/SaehwanPark/gaonsem/pull/55) 홀수 분모의 실수 거듭제곱과 양수 밑의 기호 지수 미분을 지원한다.
+
 ## 0.6.0 · 2026-12-19
 
 - [#54](https://github.com/SaehwanPark/gaonsem/pull/54) 성분별 미분의 공통 유효 조건을 표시하고 지정값과 후속 대입에서 다시 검사한다.
