@@ -122,6 +122,7 @@ export function NotebookCell({
   const hasVars = [
     "diff",
     "integrate",
+    "definite",
     "limit",
     "solve",
     "plot",

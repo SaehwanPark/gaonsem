@@ -15,3 +15,20 @@ def test_primitive_reuse_and_real_branches():
     assert "C_{" + str(i) + "}" in branch["answer"]
     assert branch["values"][0]["source"] == "ln(abs(x))"
   assert "특수함수" in primitive(s.exp(-x * x), x, [])["rows"][0]["label"]
+
+
+def test_improper_and_principal_value():
+  from engine.integrals import definite
+
+  def integral(f, a, b, method="일반"):
+    def point(v):
+      return v if isinstance(v, str) else {"op": "num", "value": str(v)}
+
+    return definite(f, x, [], {"lower": point(a), "upper": point(b), "method": method})
+
+  assert integral(6 - x, 0, 6)["rows"][0]["answer"] == "18"
+  assert integral(6 - x, 6, 0)["rows"][0]["answer"] == "-18"
+  assert integral(1 / x, -1, 1)["title"] == "이상적분 발산"
+  assert integral(1 / x, -1, 1, "코시 주값")["rows"][0]["answer"] == "0"
+  assert integral(s.exp(-x), 0, "inf")["rows"][0]["answer"] == "1"
+  assert integral(1 / s.sqrt(x), 0, 1)["rows"][0]["answer"] == "2"

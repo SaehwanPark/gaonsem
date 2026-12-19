@@ -3,6 +3,7 @@
 import sympy as s
 
 from .core import inline, latex, result, row, values
+from .limits import endpoint
 
 
 def primitive(f, x, guards):
@@ -59,3 +60,90 @@ def primitive(f, x, guards):
       "대표 원시함수 " + inline(rep) + "의 도함수에서 " + inline(f) + "을 빼면 0입니다."
     )
   return result("원시함수", rows, proof)
+
+
+def pieces(f, x, guards, a, b):
+  target = s.Interval(a, b)
+  domain = s.calculus.util.continuous_domain(f, x, target)
+  for _, condition in guards:
+    if x in condition.free_symbols:
+      domain = domain.intersect(condition.as_set())
+  missing = target - domain
+  if missing is not s.EmptySet and not isinstance(missing, s.FiniteSet):
+    raise NotImplementedError
+  for part in domain.args if isinstance(domain, s.Union) else [domain]:
+    if not isinstance(part, s.Interval):
+      raise NotImplementedError
+    if part.left_open and part.right_open:
+      l, r = part.start, part.end
+      mid = (
+        (l + r) / 2
+        if l.is_finite and r.is_finite
+        else l + 1
+        if l.is_finite
+        else r - 1
+        if r.is_finite
+        else s.S.Zero
+      )
+      yield s.Interval(l, mid, left_open=True)
+      yield s.Interval(mid, r, right_open=True)
+    else:
+      yield part
+
+
+def integral_piece(f, x, part):
+  a, b = part.start, part.end
+  if not (part.left_open or part.right_open):
+    return s.integrate(f, (x, a, b))
+  # Approach just one open endpoint at a time from inside the domain.
+  t = s.Dummy(positive=True)
+  lo = a if not part.left_open else a + t if a.is_finite else -1 / t
+  hi = b if not part.right_open else b - t if b.is_finite else 1 / t
+  return s.limit(s.integrate(f, (x, lo, hi)), t, 0, dir="+")
+
+
+def unresolved(proof):
+  return result(
+    "수렴 미확인", [row("", "정의역과 분리 구간을 확인하세요.", status="unresolved")], proof
+  )
+
+
+def definite(f, x, guards, options):
+  a, b = map(endpoint, [options["lower"], options["upper"]])
+  orientation = 1
+  if a > b:
+    a, b, orientation = b, a, -1
+  proof = ["적분 범위 " + inline(a) + "부터 " + inline(b) + "까지"]
+  fixed = [g for g in guards if x not in g[1].free_symbols]
+  if a == b:
+    if a.is_infinite:
+      return unresolved(proof)
+    return result("정적분", [row("0", "같은 양 끝", fixed, values(("", s.S.Zero)))], proof)
+  try:
+    intervals = list(pieces(f, x, guards, a, b))
+    total = s.S.Zero
+    divergent = False
+    for part in intervals:
+      v = integral_piece(f, x, part)
+      proof.append(inline(part) + "에서 " + inline(v))
+      if v in (s.oo, -s.oo) or isinstance(v, s.AccumBounds):
+        divergent = True
+      elif v.has(s.Integral, s.Limit, s.Piecewise) or v.is_real is not True:
+        return unresolved(proof)
+      else:
+        total += v
+    title = "정적분 · 수렴"
+    if divergent:
+      if options["method"] != "코시 주값":
+        return result(
+          "이상적분 발산", [row("", "분리 구간에서 발산", fixed, status="limit")], proof
+        )
+      total = s.Integral(f, (x, a, b)).principal_value()
+      if total.is_real is not True or total.has(s.Integral, s.Limit):
+        return unresolved(proof)
+      title = "코시 주값 · 일반 적분 발산"
+      proof.append("특이점 양쪽에서 같은 폭을 제외한 극한입니다.")
+    value = s.simplify(orientation * total)
+    return result(title, [row(latex(value), title, fixed, values(("", value)))], proof)
+  except (ValueError, TypeError, NotImplementedError):
+    return unresolved(proof)

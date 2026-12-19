@@ -39,3 +39,15 @@ test("실수 로그의 원시함수에서 한 구간을 선택해 대입한다",
   await run(d);
   await expect(d.locator(".conclusion .math")).toHaveAttribute("data-tex", "0");
 });
+
+test("일반 적분 발산과 별도 선택한 주값", async ({ page }) => {
+  const c = page.locator("article");
+  await c.locator(".source").fill("1/x");
+  await command(c, "definite");
+  await c.getByLabel("하한").fill("-1");
+  await run(c);
+  await expect(c.locator("h3")).toHaveText("이상적분 발산");
+  await c.getByLabel("적분 방법").selectOption("코시 주값");
+  await run(c);
+  await expect(c.locator(".conclusion .math")).toHaveAttribute("data-tex", "0");
+});

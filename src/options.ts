@@ -8,6 +8,16 @@ type Field = {
   endpoint?: boolean;
 };
 const fields: Record<string, Field[]> = {
+  definite: [
+    { key: "lower", label: "하한", initial: "0", endpoint: true },
+    { key: "upper", label: "상한", initial: "1", endpoint: true },
+    {
+      key: "method",
+      label: "적분 방법",
+      initial: "일반",
+      choices: ["일반", "코시 주값"],
+    },
+  ],
   limit: [
     { key: "point", label: "접근점", initial: "0", endpoint: true },
     {
