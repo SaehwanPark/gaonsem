@@ -67,7 +67,9 @@ for (const [i, c] of [..."αβγδεζηθικλμνξοπρστυφχψω"].ent
 }
 aliases.set("π", "π");
 aliases.set("\\pi", "π");
-const constant = (t: string) => t === "π" || t === "ℯ";
+aliases.set("\\mathrm{i}", "ⅈ");
+aliases.set("\\imaginaryI", "ⅈ");
+const constant = (t: string) => t === "π" || t === "ℯ" || t === "ⅈ";
 export const trig = [
   "sin",
   "cos",
@@ -92,7 +94,7 @@ for (const name of trig) {
 const funcs = ["sqrt", ...trig, "ln", "log", "exp", "abs"];
 for (const f of funcs) aliases.set("\\" + f, f);
 const tokenRe =
-  /\\(?:begin|end)\{(?:p|b)?matrix\}|\\\\|\\mathrm\{e\}|\\exponentialE|\\operatorname\{[a-zA-Z]+\}|[a-zA-Z]{2,}(?=\s*(?:\\left\s*)?\()|\s+|\\(?:left|right|,|;|!|quad| )|\\mathbb\{Z\}|\\[a-zA-Z]+|\\\||\d+(?:\.\d+)?|\.\d+|sqrt|sin|cos|exp|abs|log|ln|lambda|alpha|beta|gamma|theta|<=|>=|!=|\|\||./gsu;
+  /\\(?:begin|end)\{(?:p|b)?matrix\}|\\\\|\\mathrm\{[ei]\}|\\exponentialE|\\operatorname\{[a-zA-Z]+\}|[a-zA-Z]{2,}(?=\s*(?:\\left\s*)?\()|\s+|\\(?:left|right|,|;|!|quad| )|\\mathbb\{Z\}|\\[a-zA-Z]+|\\\||\d+(?:\.\d+)?|\.\d+|sqrt|sin|cos|exp|abs|log|ln|lambda|alpha|beta|gamma|theta|<=|>=|!=|\|\||./gsu;
 type Token = { text: string; start: number; end: number };
 function tokenize(s: string) {
   if (s.length > 4096)
@@ -234,7 +236,13 @@ function read(source: string) {
     }
     if (constant(t)) {
       take();
-      return node("const", [], start, end, t === "π" ? "pi" : "e");
+      return node(
+        "const",
+        [],
+        start,
+        end,
+        t === "π" ? "pi" : t === "ⅈ" ? "i" : "e",
+      );
     }
     if (symbol(t)) {
       take();
@@ -422,6 +430,7 @@ export function tex(e: Expr, parent = 0): string {
   let out = "";
   switch (op) {
     case "const":
+      if (value === "i") return "\\mathrm{i}";
       return value === "pi" ? "\\pi " : "\\mathrm{e}";
     case "num":
       return value;

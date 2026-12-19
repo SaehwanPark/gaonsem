@@ -442,7 +442,16 @@ export function NotebookCell({
             />
           )}
           <div className="controls line">
-            <Command value={s.op} select={(op) => change({ op, vars: [] })} />
+            <Command
+              value={s.op}
+              select={(op) =>
+                change({
+                  op,
+                  vars: [],
+                  system: op === "complex" ? "complex" : s.system,
+                })
+              }
+            />
             {hasVars && !!all.length && (
               <div data-field="vars" className="line variables">
                 <small>
@@ -553,7 +562,22 @@ export function NotebookCell({
                 />
               </label>
             )}
-            <span className="tag">ℝ 실수</span>
+            <select
+              data-field="system"
+              aria-label="수 체계"
+              disabled={!!c.ref}
+              value={s.system}
+              onChange={(e) =>
+                change({
+                  system: e.target.value === "complex" ? "complex" : "real",
+                  vars: [],
+                })
+              }
+            >
+              <option value="real">ℝ 실수</option>
+              <option value="complex">ℂ 복소수</option>
+            </select>
+            {s.system === "complex" && <small>허수단위 i · 변수는 i_1</small>}
             <button
               type="button"
               aria-expanded={assume}

@@ -3,6 +3,7 @@ import json
 import sympy as s
 
 from .calculus import Context, calculus, derivative_guards
+from .complexes import complex_calculation
 from .core import (
   Reader,
   Unsupported,
@@ -55,6 +56,8 @@ def differentiate(f, x, order, guards, proof):
 
 
 def calculate(data):
+  if data.get("system") == "complex":
+    return complex_calculation(data)
   ctx = Context(data.get("declarations", []))
   reader = Reader(ctx.table)
   reader.guards.extend(ctx.guards)

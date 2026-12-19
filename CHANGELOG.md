@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.16.0 · 2026-12-19
+
+- [#64](https://github.com/SaehwanPark/gaonsem/pull/64) 셀별 복소수 모드에서 주가지, 극형식과 복소수 방정식 해를 재사용한다.
+
 ## 0.15.0 · 2026-12-19
 
 - [#63](https://github.com/SaehwanPark/gaonsem/pull/63) 유한합과 무한급수의 수렴 조건과 멱급수 양 끝을 분리한다.

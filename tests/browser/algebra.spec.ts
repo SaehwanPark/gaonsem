@@ -1,0 +1,40 @@
+import { test, expect, type Locator } from "@playwright/test";
+import type { Op } from "../../src/model";
+async function command(c: Locator, op: Op) {
+  await c.locator(".controls .command>button").click();
+  await c.getByLabel("연산 검색").fill("/" + op);
+  await c.getByLabel("연산 검색").press("Enter");
+}
+async function run(c: Locator) {
+  await c.locator(".execute .primary").click();
+  await expect(c.locator(".feedback")).toHaveText("계산 완료");
+}
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+});
+test("복소수 분석과 방정식 해의 수 체계 유지", async ({ page }) => {
+  const c = page.locator("article").first();
+  const input = c.locator(".source");
+  await input.fill("3+4i");
+  await command(c, "complex");
+  await run(c);
+  const answers = c.locator(".conclusion .math");
+  await expect(answers.nth(1)).toHaveAttribute("data-tex", /3 - 4 .*i/);
+  await expect(answers.nth(2)).toHaveAttribute("data-tex", "5");
+  await input.fill("x^2+1=0");
+  await command(c, "solve");
+  await run(c);
+  await expect(answers).toHaveCount(2);
+  await c
+    .locator(".next")
+    .first()
+    .getByText("복소수 분석", { exact: true })
+    .click();
+  const child = page.locator("article").last();
+  await expect(child.getByLabel("수 체계")).toHaveValue("complex");
+  await run(child);
+  await expect(child.locator(".conclusion .math").nth(2)).toHaveAttribute(
+    "data-tex",
+    "1",
+  );
+});
