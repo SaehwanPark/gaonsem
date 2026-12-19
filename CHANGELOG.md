@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.23.0 · 2026-12-19
+
+- [#71](https://github.com/SaehwanPark/gaonsem/pull/71) 다항 연립식의 실근 튜플과 자유변수를 원식에 대입해 확인한다.
+
 ## 0.22.0 · 2026-12-19
 
 - [#70](https://github.com/SaehwanPark/gaonsem/pull/70) 일변수 부등식의 교집합과 두 변수 선형 영역의 반복 적분 연결을 지원한다.
