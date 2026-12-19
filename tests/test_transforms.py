@@ -155,3 +155,66 @@ def test_one_sided_dft_preserves_dc_nyquist_and_inverse():
     spectrum(s.Matrix([[0, 1], [1, 1], [3, 2]]), [], None, {"rate": num(1)})
   with pytest.raises(Unsupported, match="표본률"):
     spectrum(s.Matrix([1, 2]), [], None, {"rate": num(0)})
+
+
+def test_canceled_imaginary_roots_and_repeated_denominators_are_not_transfer_poles():
+  from engine.main import calculate
+
+  def model(f):
+    return calculate(
+      {
+        "op": "control",
+        "options": {"representation": "전달함수 G(s)", "duration": num(5), "omega": num(1)},
+        "es": [f],
+        "inherited": [],
+        "assume": [],
+        "vars": [],
+        "bindings": [],
+      }
+    )
+
+  denominator = node("+", node("^", sym("s"), num(2)), num(1))
+  canceled = model(node("/", denominator, denominator))
+  assert "입출력 안정" in canceled["title"] and "내부 안정성 별도 확인" in canceled["title"]
+  assert "허수축" in canceled["rows"][2]["label"]
+  assert canceled["rows"][0]["conditions"][0]["origin"] == "domain"
+  part = node("/", num(1), node("+", sym("s"), num(1)))
+  repeated = model(node("+", part, part))
+  assert "별도 확인" not in repeated["title"]
+
+
+def test_proper_control_hidden_mode_and_frequency_break():
+  import math
+
+  import pytest
+
+  from engine.control import control
+  from engine.core import Unsupported
+
+  z = s.symbols("s", real=True)
+  opts = {"representation": "전달함수 G(s)", "duration": num(5), "omega": num(1)}
+  r = control(1 / (z + 1), [], opts)
+  assert abs(float(r["rows"][3]["answer"]) + 3.01029996) < 1e-7
+  assert float(r["rows"][4]["answer"]) == -45
+  assert abs(r["chart"]["rows"][-1][1] - (1 - math.exp(-5))) < 1e-7
+  assert "우반평면" in control(1 / (z - 1), [], opts)["title"]
+  resonance = control(1 / (z * z + 1), [], opts)
+  assert "허수축" in resonance["title"] and resonance["charts"][0]["breaks"] == [100]
+  opts.update(
+    representation="상태행렬 A",
+    B=node("matrix", num(1), value="1"),
+    C=node("matrix", num(1), value="1"),
+    D=num(0),
+  )
+  assert control(s.Matrix([[-1]]), [], opts)["rows"] == r["rows"]
+  with pytest.raises(Unsupported):
+    control(s.diag(-1, 1), [], opts)
+  opts.update(
+    B=node("matrix", num(1), num(0), value="1"), C=node("matrix", num(1), num(0), value="2")
+  )
+  hidden = control(s.diag(-1, 1), [], opts)
+  assert "입출력 안정 · 내부 불안정" in hidden["title"]
+  assert (
+    "가려진 내부 모드" in hidden["rows"][2]["label"]
+    and "우반평면" in hidden["rows"][2]["label"]
+  )

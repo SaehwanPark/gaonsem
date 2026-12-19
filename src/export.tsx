@@ -197,8 +197,16 @@ export function markdown(
         ].join("\n"),
     );
   }
-  const chart = c.snapshot?.result.chart;
-  if (chart && all) {
+  const charts = [
+    c.snapshot?.result.chart,
+    ...(c.snapshot?.result.charts ?? []),
+  ];
+  for (const chart of charts) {
+    if (!chart || !all) continue;
+    if (chart.breaks?.length)
+      out.push(
+        "선 연결 중단 · 표본 " + chart.breaks.map((i) => i + 1).join(", "),
+      );
     const line = (r: (string | number)[]) => "| " + r.join(" | ") + " |";
     out.push(
       [

@@ -13,16 +13,23 @@ const fmt = (n: number) => String(Number(n.toPrecision(8)));
 export function SeriesChart({ chart }: { chart: Chart }) {
   const { labels, rows } = chart;
   const [at, select] = useState(rows.length - 1);
+  const axis = (x: number) => (chart.logX ? Math.log10(x) : x);
   const xs = rows.map((r) => r[0]),
     ys = rows.flatMap((r) => r.slice(1));
   const min = Math.min(...ys),
     max = Math.max(...ys),
-    a = Math.min(...xs),
-    b = Math.max(...xs);
-  const x = (t: number) => 82 + (600 * (t - a)) / (b - a || 1);
+    a = Math.min(...xs.map(axis)),
+    b = Math.max(...xs.map(axis));
+  const x = (t: number) => 82 + (600 * (axis(t) - a)) / (b - a || 1);
   const y = (v: number) =>
     max === min ? 142 : 255 - (226 * (v - min)) / (max - min);
   const current = rows[at];
+  const cuts = new Set(chart.breaks);
+  const segments: number[][][] = [[]];
+  rows.forEach((r, i) => {
+    if (cuts.has(i)) segments.push([]);
+    segments[segments.length - 1].push(r);
+  });
   return (
     <section className="series">
       <div className="line">
@@ -31,7 +38,9 @@ export function SeriesChart({ chart }: { chart: Chart }) {
             ━ {label}
           </b>
         ))}
-        <small>가로축 {labels[0]} · 근사</small>
+        <small>
+          가로축 {labels[0]} {chart.logX ? "· 로그 눈금" : ""} · 근사
+        </small>
       </div>
       <svg
         viewBox="0 0 720 296"
@@ -56,7 +65,12 @@ export function SeriesChart({ chart }: { chart: Chart }) {
               {Number((max - f * (max - min)).toPrecision(4))}
             </text>
             <text x={82 + 600 * f} y="279" textAnchor="middle">
-              {Number((a + f * (b - a)).toPrecision(4))}
+              {Number(
+                (chart.logX
+                  ? 10 ** (a + f * (b - a))
+                  : a + f * (b - a)
+                ).toPrecision(4),
+              )}
             </text>
           </g>
         ))}
@@ -67,12 +81,17 @@ export function SeriesChart({ chart }: { chart: Chart }) {
         />
         {labels.slice(1).map((label, i) => (
           <g key={label} fill={colors[i % colors.length]}>
-            <polyline
-              fill="none"
-              stroke={colors[i % colors.length]}
-              strokeWidth="2"
-              points={rows.map((r) => x(r[0]) + "," + y(r[i + 1])).join(" ")}
-            />
+            {segments.map((segment, j) => (
+              <polyline
+                key={j}
+                fill="none"
+                stroke={colors[i % colors.length]}
+                strokeWidth="2"
+                points={segment
+                  .map((r) => x(r[0]) + "," + y(r[i + 1]))
+                  .join(" ")}
+              />
+            ))}
             {chart.discrete &&
               rows.map((r) => (
                 <circle key={r[0]} cx={x(r[0])} cy={y(r[i + 1])} r="2" />

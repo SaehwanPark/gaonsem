@@ -12,9 +12,10 @@ import {
   isCondition,
   display,
 } from "./parser";
-export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.42.0";
+export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.43.0";
 export const commands = {
   exact: "정확히 계산",
+  control: "전달함수·보드 선도",
   dft: "이산 푸리에·스펙트럼",
   fourier: "푸리에 급수·변환",
   laplace: "라플라스 변환",
@@ -131,8 +132,12 @@ const chart = z
     labels: z.array(str).min(2).max(32),
     rows: z.array(z.array(finite).max(32)).min(1).max(2001),
     discrete: z.boolean().optional(),
+    logX: z.boolean().optional(),
+    breaks: z.array(z.number().int().min(1).max(2000)).optional(),
   })
-  .refine((c) => c.rows.every((r) => r.length === c.labels.length));
+  .refine((c) =>
+    c.rows.every((r) => r.length === c.labels.length && (!c.logX || r[0] > 0)),
+  );
 export type Chart = z.infer<typeof chart>;
 const quad = z.tuple([finite, finite, finite, finite]);
 const plane = z.strictObject({
@@ -162,6 +167,7 @@ export const resultSchema = z.strictObject({
     .optional(),
   graph: graph.optional(),
   chart: chart.optional(),
+  charts: z.array(chart).max(6).optional(),
   plane: plane.optional(),
 });
 const snapshot = z.strictObject({

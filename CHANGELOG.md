@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.43.0 · 2026-12-19
+
+- [#91](https://github.com/SaehwanPark/gaonsem/pull/91) 전달함수와 상태공간의 극점·안정성, 단위 계단 응답과 보드 선도를 표시합니다.
+
 ## 0.42.0 · 2026-12-19
 
 - [#90](https://github.com/SaehwanPark/gaonsem/pull/90) 균일 표본의 단측 이산 푸리에 스펙트럼과 위상, 역변환 오차를 제공합니다.

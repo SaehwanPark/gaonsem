@@ -274,6 +274,9 @@ export function ResultView({
       ))}
       {result.plane && <PlanePlot plane={result.plane} />}
       {result.chart && <SeriesChart key={snap.id} chart={result.chart} />}
+      {result.charts?.map((chart, i) => (
+        <SeriesChart key={snap.id + i} chart={chart} />
+      ))}
       {result.graph && (
         <>
           {preview && (

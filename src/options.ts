@@ -47,6 +47,36 @@ const optimize: Field[] = [
   },
 ];
 const fields: Record<string, Field[]> = {
+  control: [
+    {
+      key: "representation",
+      label: "선형계 표현",
+      initial: "전달함수 G(s)",
+      choices: ["전달함수 G(s)", "상태행렬 A"],
+    },
+    {
+      key: "B",
+      label: "입력 B",
+      initial: "[1]",
+      matrix: true,
+      when: ["representation", "상태행렬 A"],
+    },
+    {
+      key: "C",
+      label: "출력 C",
+      initial: "[1]",
+      matrix: true,
+      when: ["representation", "상태행렬 A"],
+    },
+    {
+      key: "D",
+      label: "직접 전달 D",
+      initial: "0",
+      when: ["representation", "상태행렬 A"],
+    },
+    { key: "duration", label: "응답 시간 (초)", initial: "5" },
+    { key: "omega", label: "확인할 각주파수 (rad/s)", initial: "1" },
+  ],
   dft: [
     { key: "rate", label: "표본률 (Hz)", initial: "8" },
     {
