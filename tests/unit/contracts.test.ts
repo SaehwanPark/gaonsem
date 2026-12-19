@@ -316,3 +316,31 @@ test("선언한 함수의 도함수와 조건은 곱셈으로 보내지 않는�
   expect(payload.boundary[0].args[0].op).toBe("call");
   expect(parse("y(t)").op).toBe("*");
 });
+test("반복 표 취소는 마지막 확인된 행을 보존하고 늦은 완료를 버린다", () => {
+  const worker: {
+    onmessage?: (event: { data: unknown }) => void;
+    terminate: () => void;
+    postMessage: () => void;
+  } = { terminate: vi.fn(), postMessage: vi.fn() };
+  const notify = vi.fn();
+  const queue = new Queue(notify, () => worker as unknown as Worker);
+  const job: Job = {
+    id: "s",
+    cell: "first",
+    rev: 1,
+    input: prepare(cell("x", { op: "sweep" })),
+    root: "",
+  };
+  queue.push(job);
+  worker.onmessage?.({
+    data: { ...job, payload: { state: "progress", result: answer } },
+  });
+  queue.cancel(job.cell);
+  worker.onmessage?.({
+    data: { ...job, payload: { state: "done", result: answer } },
+  });
+  expect(notify.mock.lastCall?.[1]).toMatchObject({
+    state: "cancelled",
+    partial: { title: answer.title },
+  });
+});

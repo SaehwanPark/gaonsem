@@ -176,7 +176,11 @@ export function ResultView({
         <section className="dataset report">
           <div className="data-scroll">
             <table>
-              <caption>결과표 · 수치 근사</caption>
+              <caption>
+                {c.settings.op === "sweep"
+                  ? "입력별 결과"
+                  : "결과표 · 수치 근사"}
+              </caption>
               <thead>
                 <tr>
                   {result.report.headers.map((v, i) => (

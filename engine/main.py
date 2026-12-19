@@ -46,6 +46,7 @@ from .roots import roots
 from .series import summation, taylor
 from .solve import Solver
 from .statistics import describe
+from .sweep import sweep
 
 
 def expression(answer, guards, proof, title="정확한 값"):
@@ -76,7 +77,7 @@ def differentiate(f, x, order, guards, proof):
   return expression(df, guards, proof, "도함수")
 
 
-def calculate(data):
+def calculate(data, progress=None):
   if data["op"] == "laplace":
     return laplace(data)
   if data["op"] == "phase":
@@ -213,6 +214,13 @@ def calculate(data):
     return control(f, guards, data["options"], transfer_axis)
   if op == "heat":
     return heat(f, guards, data["options"])
+  if op == "sweep":
+    chosen = variables[0]
+    fixed = {k: v for k, v in ctx.given.items() if k != chosen}
+    checks = checked(guards, fixed)
+    if isinstance(checks, dict):
+      return checks
+    return sweep(f.subs(fixed), chosen, checks[0], data["options"], progress)
   if op == "integrate":
     return primitive(f, variables[0], guards)
   if op == "multiple":
@@ -298,10 +306,10 @@ def calculate(data):
   )
 
 
-def dispatch(raw):
+def dispatch(raw, progress=None):
   try:
     request = json.loads(raw)
-    answer = calculate(request)
+    answer = calculate(request, progress)
     if request.get("approx"):
       answer["title"] = (
         "계산 결과" if answer["title"] == "정확한 값" else answer["title"]

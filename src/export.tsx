@@ -56,6 +56,7 @@ export function markdown(
   const f = original(c);
   const meta = [
     commands[c.settings.op],
+    c.copiedFrom ? "원식 사본 " + c.copiedFrom : "",
     c.settings.system === "complex" ? "복소수 · i는 허수단위" : "",
     optionSummary(c.settings.op, c.settings.options),
     c.settings.vars.join(", "),
@@ -189,7 +190,9 @@ export function markdown(
         .join(" | ") +
       " |";
     out.push(
-      "결과표 · 수치 근사\n\n" +
+      (c.settings.op === "sweep"
+        ? "입력별 결과\n\n"
+        : "결과표 · 수치 근사\n\n") +
         [
           line(report.headers),
           line(report.headers.map(() => "---")),

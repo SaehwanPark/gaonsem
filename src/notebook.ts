@@ -76,6 +76,15 @@ export class Notebook {
     }
     const { doc } = this.state;
     if (!doc.cells.some((c) => c.id === job.cell && c.rev === job.rev)) return;
+    if (
+      (status.state === "cancelled" || status.state === "timeout") &&
+      status.partial
+    ) {
+      const partial = completed(doc, job.cell, status.partial, job.id);
+      const saved = partial.cells.find((c) => c.id === job.cell)?.snapshot;
+      if (saved) saved.stale = true;
+      this.replace(partial);
+    }
     if (status.state === "done") {
       this.replace(completed(doc, job.cell, status.result, job.id));
     }
