@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.17.0 · 2026-12-19
+
+- [#65](https://github.com/SaehwanPark/gaonsem/pull/65) 행렬식·역행렬·기약 행 사다리꼴과 피벗별 랭크를 계산한다.
+
 ## 0.16.0 · 2026-12-19
 
 - [#64](https://github.com/SaehwanPark/gaonsem/pull/64) 셀별 복소수 모드에서 주가지, 극형식과 복소수 방정식 해를 재사용한다.

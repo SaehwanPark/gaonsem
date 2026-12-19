@@ -38,3 +38,15 @@ test("복소수 분석과 방정식 해의 수 체계 유지", async ({ page }) 
     "1",
   );
 });
+
+test("기호 피벗의 두 분기와 역행렬", async ({ page }) => {
+  const c = page.locator("article");
+  await c.locator(".source").fill("[a,0;0,1]");
+  await command(c, "matrix");
+  await run(c);
+  await expect(c.locator(".answer").first()).toContainText("역행렬 없음");
+  await expect(c.locator(".answer").last()).toContainText("랭크 2");
+  await c.locator(".source").fill("[1,2;3,4]");
+  await run(c);
+  await expect(c.locator(".result")).toContainText("단위행렬");
+});

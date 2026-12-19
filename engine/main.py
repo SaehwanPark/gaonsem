@@ -20,6 +20,7 @@ from .core import (
 )
 from .integrals import definite, multiple, primitive
 from .limits import limits
+from .matrices import matrix_report
 from .numeric import numeric
 from .optimization import optimize
 from .plot import graph
@@ -132,6 +133,8 @@ def calculate(data):
     return solved
   if op not in ("diff", "plot", "substitute"):
     f = substitute(f, bindings).doit()
+  if op == "matrix":
+    return matrix_report(f, guards)
   if op == "integrate":
     return primitive(f, variables[0], guards)
   if op == "multiple":
