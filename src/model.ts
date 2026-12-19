@@ -11,9 +11,10 @@ import {
   isCondition,
   display,
 } from "./parser";
-export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.23.0";
+export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.24.0";
 export const commands = {
   exact: "정확히 계산",
+  root: "수치 근 찾기",
   inequality: "부등식 풀이",
   svd: "특이값·의사역행렬",
   decompose: "LU·QR 분해",
@@ -584,6 +585,7 @@ export function prepare(c: Cell) {
     "sum",
     "limit",
     "inequality",
+    "root",
     "solve",
     "plot",
     "gradient",
@@ -615,7 +617,12 @@ export function prepare(c: Cell) {
         "assume",
       );
   } else if (s.op === "complex") bad("복소수 범위를 선택하세요.", "system");
-  if (s.op === "inequality") {
+  if (s.op === "root") {
+    if (es.some((e) => isCondition(e) && e.op !== "="))
+      bad("식 또는 등식을 입력하세요.", "source");
+    if (es.length !== vars.length)
+      bad("식의 개수와 같은 수의 변수를 선택하세요.");
+  } else if (s.op === "inequality") {
     if (!es.every(isCondition)) bad("부등식이나 등식을 입력하세요.", "source");
   } else if (s.op === "solve") {
     if (!es.every((e) => e.op === "="))

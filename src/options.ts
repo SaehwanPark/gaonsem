@@ -7,6 +7,7 @@ type Field = {
   choices?: readonly string[];
   endpoint?: boolean;
   matrix?: boolean;
+  vector?: boolean;
   optional?: boolean;
   when?: [string, string];
 };
@@ -18,6 +19,30 @@ const rhs: Field = {
   matrix: true,
 };
 const fields: Record<string, Field[]> = {
+  root: [
+    {
+      key: "search",
+      label: "근 탐색",
+      initial: "구간",
+      choices: ["구간", "초깃값"],
+    },
+    { key: "left", label: "왼쪽 끝", initial: "0", when: ["search", "구간"] },
+    {
+      key: "right",
+      label: "오른쪽 끝",
+      initial: "1",
+      when: ["search", "구간"],
+    },
+    {
+      key: "seed",
+      label: "초깃값 또는 열벡터",
+      initial: "1",
+      vector: true,
+      when: ["search", "초깃값"],
+    },
+    { key: "accuracy", label: "목표 자릿수", initial: "14" },
+    { key: "iterations", label: "반복 한도", initial: "100" },
+  ],
   svd: [{ key: "cutoff", label: "상대 절단 기준", initial: "10^(-12)" }, rhs],
   decompose: [
     {
@@ -94,7 +119,12 @@ const fields: Record<string, Field[]> = {
   ],
 };
 export const parameters = (op: string, options: Record<string, string>) =>
-  (fields[op] ?? []).filter((f) => !f.when || options[f.when[0]] === f.when[1]);
+  (fields[op] ?? []).filter(
+    (f) =>
+      !f.when ||
+      (options[f.when[0]] ??
+        fields[op].find((x) => x.key === f.when?.[0])?.initial) === f.when[1],
+  );
 export const optionSummary = (op: string, options: Record<string, string>) =>
   parameters(op, options)
     .map((f) => f.label + " " + (options[f.key] ?? f.initial))
@@ -124,7 +154,7 @@ export function optionValues(op: string, options: Record<string, string>) {
           raw.length,
           f.key,
         );
-      if (isCondition(e) || (!f.matrix && e.op === "matrix"))
+      if (isCondition(e) || (!f.matrix && !f.vector && e.op === "matrix"))
         throw new Diagnostic(
           f.label + "에 스칼라 식을 넣으세요.",
           0,
