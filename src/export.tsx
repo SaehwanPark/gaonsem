@@ -1,3 +1,4 @@
+import { optionSummary } from "./options";
 import { useRef, useState } from "react";
 import { Check, Copy, Download } from "lucide-react";
 import {
@@ -55,6 +56,7 @@ export function markdown(
   const f = original(c);
   const meta = [
     commands[c.settings.op],
+    optionSummary(c.settings.op, c.settings.options),
     c.settings.vars.join(", "),
     c.settings.op === "substitute" ? c.settings.bindings : "",
     ["minimize", "maximize"].includes(c.settings.op)

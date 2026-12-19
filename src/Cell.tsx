@@ -1,3 +1,4 @@
+import { parameters } from "./options";
 import { optimizing } from "./model";
 import { Symbols } from "./Symbols";
 import { lazy, Suspense, useRef, useState } from "react";
@@ -120,6 +121,7 @@ export function NotebookCell({
   const selected = s.vars.length ? s.vars : all.length === 1 ? all : [];
   const hasVars = [
     "diff",
+    "limit",
     "solve",
     "plot",
     "jacobian",
@@ -479,6 +481,35 @@ export function NotebookCell({
                 ))}
               </div>
             )}
+            {parameters(s.op).map((f) => {
+              const props = {
+                "data-field": f.key,
+                id: c.id + "-" + f.key,
+                value: s.options[f.key] ?? f.initial,
+                onChange: (
+                  event: React.ChangeEvent<
+                    HTMLInputElement | HTMLSelectElement
+                  >,
+                ) =>
+                  change({
+                    options: { ...s.options, [f.key]: event.target.value },
+                  }),
+              };
+              return (
+                <label htmlFor={props.id} key={f.key}>
+                  {f.label}
+                  {f.choices ? (
+                    <select {...props}>
+                      {f.choices.map((choice) => (
+                        <option key={choice}>{choice}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input {...props} />
+                  )}
+                </label>
+              );
+            })}
             {s.op === "substitute" && (
               <label>
                 대입값
