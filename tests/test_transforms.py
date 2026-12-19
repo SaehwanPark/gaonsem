@@ -72,3 +72,40 @@ def test_causal_pair_roc_and_origin_sign():
   assert (
     "미평가" in laplace(transform(node("exp", node("^", sym("t"), num(2))), "순변환"))["title"]
   )
+
+
+def test_odd_gaussian_spectrum_has_the_imaginary_sign_for_each_convention():
+  from engine.fourier import angular, both_sides
+
+  t, w = s.symbols("t w", real=True)
+  f = t * s.exp(-(t**2))
+  expected = -s.I * s.sqrt(s.pi) * w * s.exp(-(w**2) / 4) / 2
+  assert s.simplify(both_sides(f, t, w, False) - expected) == 0
+  assert s.simplify(both_sides(expected, w, t, True) - f) == 0
+  rows = angular(f, t, w)["rows"]
+  assert not rows[0]["values"] and rows[1]["answer"] == s.latex(f)
+
+
+def test_fourier_coefficients_and_both_inverse_branches():
+  from engine.fourier import angular, series
+
+  t, w = s.symbols("t w", real=True)
+  n = s.Symbol("n", integer=True, positive=True)
+  opts = {"period": node("*", num(2), node("const", value="pi")), "harmonics": num(5)}
+  r = series(t, t, opts)
+  assert r["rows"][1]["answer"] == "0"
+  assert r["rows"][2]["answer"] == s.latex(s.simplify(2 * (-1) ** (n + 1) / n))
+  assert r["rows"][-1]["answer"] == "0"
+  r = series(s.sin(3 * t), t, opts)
+  assert r["rows"][3]["answer"] == s.latex(s.sin(3 * t))
+  r = angular(s.exp(-s.Abs(t)), t, w)
+  assert r["rows"][0]["answer"] == s.latex(2 / (1 + w**2))
+  assert r["rows"][1]["answer"] == s.latex(s.exp(-s.Abs(t)))
+  result = angular(2 / (1 + w**2), t, w, inverse=True)
+  assert result["rows"][0]["answer"] == s.latex(s.exp(-s.Abs(t)))
+  assert result["rows"][1]["answer"] == s.latex(2 / (1 + w**2))
+  # A positive-frequency formula would incorrectly grow on the negative half-line.
+  assert angular(2 / (1 + t**2), t, w)["rows"][0]["answer"] == s.latex(
+    2 * s.pi * s.exp(-s.Abs(w))
+  )
+  assert "분포" in angular(s.cos(t), t, w)["title"]

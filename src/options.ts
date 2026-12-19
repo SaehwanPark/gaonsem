@@ -47,6 +47,41 @@ const optimize: Field[] = [
   },
 ];
 const fields: Record<string, Field[]> = {
+  fourier: [
+    {
+      key: "analysis",
+      label: "푸리에 연산",
+      initial: "실수 급수",
+      choices: ["실수 급수", "각주파수 변환", "각주파수 역변환"],
+    },
+    { key: "time", label: "시간 변수", initial: "t", raw: true },
+    {
+      key: "image",
+      label: "각주파수 변수",
+      initial: "w",
+      raw: true,
+      when: ["analysis", "각주파수 변환"],
+    },
+    {
+      key: "image",
+      label: "각주파수 변수",
+      initial: "w",
+      raw: true,
+      when: ["analysis", "각주파수 역변환"],
+    },
+    {
+      key: "period",
+      label: "주기 T (중심 0)",
+      initial: "2π",
+      when: ["analysis", "실수 급수"],
+    },
+    {
+      key: "harmonics",
+      label: "부분합 차수",
+      initial: "5",
+      when: ["analysis", "실수 급수"],
+    },
+  ],
   laplace: [
     {
       key: "direction",

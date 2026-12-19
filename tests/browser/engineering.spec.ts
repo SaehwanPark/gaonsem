@@ -51,3 +51,30 @@ test("단측 라플라스 반평면과 초기값 검산", async ({ page }) => {
     /3 e.*- 2 t/,
   );
 });
+test("푸리에 부분합과 각주파수 변환", async ({ page }) => {
+  const c = page.locator("article");
+  await command(c, "fourier");
+  await c.locator(".source").fill("t");
+  await run(c);
+  await expect(c.locator(".series")).toContainText("부분합");
+  await c.getByLabel("푸리에 연산").selectOption("각주파수 변환");
+  await c.locator(".source").fill("exp(-abs(t))");
+  await run(c);
+  await expect(c.locator(".conclusion .math").first()).toHaveAttribute(
+    "data-tex",
+    /frac.*2.*w.*2/,
+  );
+  await expect(c.locator(".result")).toContainText("역변환 잔차 0");
+  await c.locator(".source").fill("t*exp(-t^2)");
+  await run(c);
+  await expect(c.locator(".conclusion .math").first()).toHaveAttribute(
+    "data-tex",
+    /-.*mathrm.*i/,
+  );
+  await expect(c.locator(".result")).toContainText("역변환 잔차 0");
+  await c.getByLabel("푸리에 연산").selectOption("각주파수 역변환");
+  await c.locator(".source").fill("2/(1+w^2)");
+  await run(c);
+  await expect(c.locator("h3")).toHaveText("연속 푸리에 역변환");
+  await expect(c.locator(".result")).toContainText("순변환 잔차 0");
+});
