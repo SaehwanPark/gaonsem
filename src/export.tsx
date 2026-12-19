@@ -1,3 +1,4 @@
+import { section, resetCamera } from "./mesh";
 import { optionSummary } from "./options";
 import { useRef, useState } from "react";
 import { Check, Copy, Download } from "lucide-react";
@@ -201,6 +202,35 @@ export function markdown(
     );
   }
   const field = c.snapshot?.result.field;
+  if (field && all && c.settings.op === "surface") {
+    const camera = c.camera ?? resetCamera,
+      cut = section(field, camera);
+    out.push(
+      "곡면 시점 · 회전 " +
+        camera.angle +
+        "° · 기울기 " +
+        camera.tilt +
+        "° · 확대 " +
+        camera.zoom +
+        "배",
+    );
+    out.push(
+      [
+        "| " + cut.name + " | " + cut.variable + " | 높이 z (근사) |",
+        "| --- | --- | --- |",
+        ...cut.samples.map(
+          (p) =>
+            "| " +
+            cut.fixed +
+            " | " +
+            p.position +
+            " | " +
+            (p.value ?? "미정의") +
+            " |",
+        ),
+      ].join("\n"),
+    );
+  }
   if (field && all) {
     out.push(
       "좌표축 " +

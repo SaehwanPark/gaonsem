@@ -127,13 +127,15 @@ export function NotebookCell({
   if (latex) last.current = latex;
   const selected = s.vars.length
     ? s.vars
-    : all.length === 1 || (s.op === "contour" && all.length === 2)
+    : all.length === 1 ||
+        (["contour", "surface"].includes(s.op) && all.length === 2)
       ? all
       : [];
   const hasVars = [
     "diff",
     "sweep",
     "contour",
+    "surface",
     "integrate",
     "definite",
     "taylor",
@@ -604,6 +606,7 @@ export function NotebookCell({
                           "root",
                           "inequality",
                           "contour",
+                          "surface",
                           "solve",
                           "jacobian",
                           "gradient",
@@ -790,6 +793,7 @@ export function NotebookCell({
             )}
           </div>
           <ResultView
+            updateView={(camera) => edit({ camera })}
             preview={draft?.rev === c.rev ? draft.graph : undefined}
             c={c}
             saved={saved}

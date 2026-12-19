@@ -17,6 +17,7 @@ export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.48.0";
 export const commands = {
   exact: "정확히 계산",
   contour: "등고선·영역",
+  surface: "함수 곡면·단면",
   sweep: "매개변수 반복 표",
   define: "함수 정의",
   heat: "막대 열방정식",
@@ -242,7 +243,16 @@ const settings = z.strictObject({
   sliders: z.record(str, slider),
   original: str,
 });
+const camera = z.strictObject({
+  angle: z.number().min(0).max(360),
+  tilt: z.number().min(5).max(85),
+  zoom: z.number().min(0.5).max(2.5),
+  axis: z.enum(["x", "y"]),
+  position: z.number().min(0).max(1),
+});
+export type Camera = z.infer<typeof camera>;
 const cellSchema = z.strictObject({
+  camera: camera.optional(),
   id,
   rev: z.number().int().nonnegative(),
   kind: z.enum(["math", "text"]),
@@ -802,7 +812,8 @@ export function prepare(c: Cell, doc?: Doc) {
   const all = symbols(c, es);
   const vars = s.vars.length
     ? s.vars
-    : all.length === 1 || (s.op === "contour" && all.length === 2)
+    : all.length === 1 ||
+        (["contour", "surface"].includes(s.op) && all.length === 2)
       ? all
       : [];
   if (new Set(vars).size !== vars.length)
@@ -810,6 +821,7 @@ export function prepare(c: Cell, doc?: Doc) {
   const required = [
     "diff",
     "contour",
+    "surface",
     "sweep",
     "integrate",
     "definite",
@@ -871,6 +883,9 @@ export function prepare(c: Cell, doc?: Doc) {
       bad("식 또는 등식을 입력하세요.", "source");
     if (es.length !== vars.length)
       bad("식의 개수와 같은 수의 변수를 선택하세요.");
+  } else if (s.op === "surface") {
+    if (vars.length !== 2 || es.length !== 1 || es.some(isCondition))
+      bad("높이 함수와 두 축 변수를 지정하세요.", "source");
   } else if (s.op === "contour") {
     if (vars.length !== 2) bad("두 축 변수를 차례로 선택하세요.");
     if (es.filter((e) => !isCondition(e)).length > 1)

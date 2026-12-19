@@ -246,4 +246,24 @@ def field_plot(data):
   )
   field["hasHeight"] = bool(functions)
   rows.append(row("", f"연결 보류 {len(field['blocked'])}구간 · 표본 근사"))
+  if data["op"] == "surface":
+    if not functions or tests:
+      raise Unsupported("두 변수의 높이 함수 하나를 입력하세요.")
+    valid = [
+      (z, i, j)
+      for j, line in enumerate(field["heights"])
+      for i, z in enumerate(line)
+      if z is not None
+    ]
+    if not valid:
+      raise Unsupported("범위 안에 실수 높이 표본이 없습니다.")
+    z, i, j = min(valid)
+    a, b, c, d = span
+    u, v = a + i * (b - a) / int(n), c + j * (d - c) / int(n)
+    field["markers"].append({"at": [u, v], "label": "표본 최저점"})
+    rows.insert(0, row(f"({u:.9g}, {v:.9g}, {z:.9g})", "표본 최저점 · 근사"))
+    proof.append(
+      "축마다 독립적으로 정규화한 직교 투영입니다. 표본 최저점은 전체 영역의 최솟값을 보장하지 않습니다. 단면은 가까운 격자선을 사용합니다."
+    )
+    return result("함수 곡면과 단면", rows, proof, "plot", field=field)
   return result("등고선과 제약 영역", rows, proof, "plot", field=field)

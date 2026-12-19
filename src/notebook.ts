@@ -128,7 +128,11 @@ export class Notebook {
     this.replace({ ...this.state.doc, name });
   }
   edit(c: Cell, patch: Partial<Cell>, run = false) {
-    if (Object.keys(patch).every((k) => k === "visual" || k === "heatFrame")) {
+    if (
+      Object.keys(patch).every(
+        (k) => k === "visual" || k === "heatFrame" || k === "camera",
+      )
+    ) {
       const { doc } = this.state;
       this.replace({
         ...doc,

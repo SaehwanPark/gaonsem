@@ -79,7 +79,7 @@ def differentiate(f, x, order, guards, proof):
 
 
 def calculate(data, progress=None):
-  if data["op"] in ("contour",):
+  if data["op"] in ("contour", "surface"):
     return field_plot(data)
   if data["op"] == "laplace":
     return laplace(data)

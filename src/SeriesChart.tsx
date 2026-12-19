@@ -1,3 +1,4 @@
+import { fraction, significant } from "./scale";
 import { useState } from "react";
 import type { Chart } from "./model";
 
@@ -9,10 +10,14 @@ const colors = [
   "#71811c",
   "#887032",
 ];
-const fmt = (n: number) => String(Number(n.toPrecision(8)));
+const fmt = (n: number) => significant(n, 8);
+function tick(n: number) {
+  const s = significant(n, 4);
+  return s.length > 7 ? n.toExponential(1).replace("e+", "e") : s;
+}
 export function SeriesChart({ chart }: { chart: Chart }) {
   const { labels, rows } = chart;
-  const [at, select] = useState(rows.length - 1);
+  const [selected, select] = useState(rows.length - 1);
   const axis = (x: number) => (chart.logX ? Math.log10(x) : x);
   const xs = rows.map((r) => r[0]),
     ys = rows.flatMap((r) => r.slice(1));
@@ -20,9 +25,9 @@ export function SeriesChart({ chart }: { chart: Chart }) {
     max = Math.max(...ys),
     a = Math.min(...xs.map(axis)),
     b = Math.max(...xs.map(axis));
-  const x = (t: number) => 82 + (600 * (axis(t) - a)) / (b - a || 1);
-  const y = (v: number) =>
-    max === min ? 142 : 255 - (226 * (v - min)) / (max - min);
+  const x = (t: number) => 82 + 600 * fraction(axis(t), a, b);
+  const y = (v: number) => 255 - 226 * fraction(v, min, max);
+  const at = Math.min(selected, rows.length - 1);
   const current = rows[at];
   const cuts = new Set(chart.breaks);
   const segments: number[][][] = [[]];
@@ -62,14 +67,11 @@ export function SeriesChart({ chart }: { chart: Chart }) {
           <g key={f}>
             <path stroke="#d7dfdc" d={"M82 " + (29 + 226 * f) + "h600"} />
             <text x="75" y={34 + 226 * f} textAnchor="end">
-              {Number((max - f * (max - min)).toPrecision(4))}
+              {tick((1 - f) * max + f * min)}
             </text>
             <text x={82 + 600 * f} y="279" textAnchor="middle">
-              {Number(
-                (chart.logX
-                  ? 10 ** (a + f * (b - a))
-                  : a + f * (b - a)
-                ).toPrecision(4),
+              {tick(
+                chart.logX ? 10 ** ((1 - f) * a + f * b) : (1 - f) * a + f * b,
               )}
             </text>
           </g>

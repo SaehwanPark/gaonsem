@@ -1,3 +1,4 @@
+import { Surface } from "./Surface";
 import { Contour } from "./Contour";
 import { HeatMap } from "./HeatMap";
 import { PlanePlot } from "./PlanePlot";
@@ -19,6 +20,7 @@ import { names, parse } from "./parser";
 import { Command, MathText } from "./shared";
 
 type Actions = {
+  updateView: (camera: NonNullable<Cell["camera"]>) => void;
   c: Cell;
   saved: boolean;
   selectFrame: (frame: number) => void;
@@ -123,6 +125,7 @@ function Next({
 }
 export function ResultView({
   c,
+  updateView,
   saved,
   selectFrame,
   copy,
@@ -280,6 +283,14 @@ export function ResultView({
           )}
         </div>
       ))}
+      {result.field && c.settings.op === "surface" && (
+        <Surface
+          key={snap.id + "surface"}
+          field={result.field}
+          camera={c.camera}
+          update={updateView}
+        />
+      )}
       {result.field && <Contour key={snap.id} field={result.field} />}
       {result.heat && (
         <HeatMap

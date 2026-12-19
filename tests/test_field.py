@@ -46,3 +46,16 @@ def test_unit_circle_triangle_and_pole_gap():
     [],
   )
   assert r["blocked"] and not r["layers"][0]["segments"]
+
+
+def test_surface_hemisphere_and_section():
+  x, y = xs = s.symbols("x y", real=True)
+  span = [-2, 2, -2, 2]
+  n = 40
+  r = make_grid(xs, span, n, x * x + y * y, [1], [], [], [])
+  assert r["heights"][20][20] == 0 and r["heights"][20][30] == 1
+  assert any(abs(a - 1) < 1e-9 and abs(b) < 1e-9 for a, b, _, _ in r["layers"][0]["segments"])
+  disk = 1 - x * x - y * y
+  r = make_grid(xs, span, n, s.sqrt(disk), [1], [], [("domain", disk >= 0)], [])
+  assert r["heights"][20][20] == 1 and r["heights"][20][39] is None
+  assert r["blocked"]

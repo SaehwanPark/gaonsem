@@ -1,3 +1,4 @@
+import { significant } from "./scale";
 import { useId, useRef, useState } from "react";
 import { download } from "./export";
 import type { FieldPlot } from "./model";
@@ -9,7 +10,7 @@ const palette = [
   "#a22d67",
   "#52751b",
 ];
-const digits = (x: number) => String(Number(x.toPrecision(6)));
+const digits = (x: number) => significant(x, 6);
 const round = (x: number) => Number(x.toFixed(2));
 const ticks = [0, 0.25, 0.5, 0.75, 1];
 const clamp = (v: number, n: number) => Math.max(0, Math.min(n, v));

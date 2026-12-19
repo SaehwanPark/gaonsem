@@ -1113,3 +1113,20 @@ dialog p {
 .contour .line {
   flex-wrap: wrap;
 }
+.surface > svg {
+  display: block;
+  width: min(100%, 700px);
+  height: auto;
+  cursor: grab;
+  touch-action: none;
+}
+.surface > svg:active {
+  cursor: grabbing;
+}
+.surface .line {
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.surface .data-scroll {
+  max-height: 300px;
+}
