@@ -2,20 +2,27 @@
 
 import sympy as s
 from sympy.core.relational import Relational
+from sympy.printing.latex import LatexPrinter
 
 
 class Unsupported(ValueError):
   pass
 
 
+class MathPrinter(LatexPrinter):
+  def _print_Exp1(self, expr):
+    return r"\mathrm{e}"
+
+
 def latex(value):
-  return s.latex(
-    value,
-    mat_delim="(",
-    mat_str="matrix",
-    ln_notation=True,
-    symbol_names={symbol("pi"): r"\varpi"},
-  )
+  return MathPrinter(
+    {
+      "mat_delim": "(",
+      "mat_str": "matrix",
+      "ln_notation": True,
+      "symbol_names": {symbol("pi"): r"\varpi"},
+    }
+  ).doprint(value)
 
 
 def inline(expr):

@@ -400,3 +400,17 @@ test("상수 팔레트에서 정확식과 근삿값을 분리하고 이윤 변�
   await run(c);
   await expect(c.locator(".conclusion .math")).toHaveAttribute("data-tex", "5");
 });
+
+test("시각 편집에서 자연상수와 변수 e를 구별한다", async ({ page }) => {
+  const c = page.locator("article");
+  await c.getByText("수식", { exact: true }).click();
+  await c.locator("math-field").click();
+  await c.getByTitle("자연상수").click();
+  await c.getByText("LaTeX", { exact: true }).click();
+  await expect(c.locator(".source")).toHaveValue(
+    /\\mathrm\{e\}|\\exponentialE|ℯ/,
+    { timeout: 3000 },
+  );
+  await run(c);
+  await expect(c.locator(".conclusion .math")).toHaveAttribute("data-tex", "\\mathrm{e}");
+});

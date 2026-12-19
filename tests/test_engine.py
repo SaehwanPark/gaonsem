@@ -104,7 +104,9 @@ def test_constants_and_variables():
   assert source(symbol("pi")) == r"\varpi"
   assert source(pi) == r"\pi"
   assert source(e) == r"\mathrm{e}"
-  assert numeric(pi, 30, False) == dict(
-    decimal="3.14159265358979323846264338328", digits=30, guaranteed=True
-  )
+  assert numeric(pi, 30, False) == {
+    "decimal": "3.14159265358979323846264338328",
+    "digits": 30,
+    "guaranteed": True,
+  }
   assert not numeric(e, 30, True)["guaranteed"]
