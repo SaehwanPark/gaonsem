@@ -127,3 +127,18 @@ test("원의 두 교점과 자유변수의 검산", async ({ page }) => {
     else await expect(c.locator(".answer")).toHaveCount(2);
   }
 });
+
+test("이분법의 잔차와 특이점 진단", async ({ page }) => {
+  const c = page.locator("article");
+  await c.locator(".source").fill("cos(x)=x");
+  await command(c, "root");
+  await run(c);
+  await expect(c.locator(".conclusion .math")).toHaveAttribute(
+    "data-tex",
+    /^0.73908513321/,
+  );
+  await c.locator(".source").fill("1/x=0");
+  await c.getByLabel("왼쪽 끝").fill("-1");
+  await run(c);
+  await expect(c.locator(".result")).toContainText("특이점");
+});

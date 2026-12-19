@@ -26,6 +26,7 @@ from .numeric import numeric
 from .optimization import optimize
 from .plot import graph
 from .regions import solve_region
+from .roots import roots
 from .series import summation, taylor
 from .solve import Solver
 
@@ -70,6 +71,14 @@ def calculate(data):
   for test in data["assume"]:
     reader.guard(reader.read(test), "assumption")
   variables = [ctx.table.get(k, symbol(k)) for k in data["vars"]]
+  if op == "root":
+    equations = [
+      reader.read(e["args"][0]) - reader.read(e["args"][1])
+      if e["op"] == "="
+      else reader.read(e)
+      for e in data["es"]
+    ]
+    return roots(equations, variables, reader.guards, data["options"])
   if op == "inequality":
     tests = [reader.read(e) for e in data["es"]]
     return solve_region(variables, tests, reader.guards)

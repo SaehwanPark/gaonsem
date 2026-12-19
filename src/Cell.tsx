@@ -127,6 +127,7 @@ export function NotebookCell({
     "sum",
     "limit",
     "inequality",
+    "root",
     "solve",
     "plot",
     "jacobian",
@@ -473,6 +474,7 @@ export function NotebookCell({
                     onClick={() =>
                       change({
                         vars: [
+                          "root",
                           "inequality",
                           "solve",
                           "jacobian",
