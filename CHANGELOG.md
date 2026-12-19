@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.25.0 · 2026-12-19
+
+- [#73](https://github.com/SaehwanPark/gaonsem/pull/73) 가중 로그효용과 콥–더글러스 수요, 간접효용과 예산 승수를 검산한다.
+
 ## 0.24.0 · 2026-12-19
 
 - [#72](https://github.com/SaehwanPark/gaonsem/pull/72) 구간 이분법과 초기 벡터 뉴턴법의 근사 후보 및 종료 사유를 표시한다.
