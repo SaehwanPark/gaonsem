@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.31.0 · 2026-12-19
+
+- [#79](https://github.com/SaehwanPark/gaonsem/pull/79) 스칼라와 선형 벡터 점화식에서 정상상태 후보와 이산 경로를 계산합니다.
+
 ## 0.30.0 · 2026-12-19
 
 - [#78](https://github.com/SaehwanPark/gaonsem/pull/78) 2차원 자율계의 평형점 검산, 선형화와 위상도를 표시한다.

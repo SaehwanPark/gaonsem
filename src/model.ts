@@ -11,9 +11,10 @@ import {
   isCondition,
   display,
 } from "./parser";
-export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.30.0";
+export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.31.0";
 export const commands = {
   exact: "정확히 계산",
+  recurrence: "차분방정식",
   ode: "상미분방정식",
   ivp: "초기값 수치해",
   phase: "평형점·위상도",

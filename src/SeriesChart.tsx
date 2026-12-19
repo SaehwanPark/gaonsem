@@ -105,6 +105,59 @@ export function SeriesChart({ chart }: { chart: Chart }) {
           </tr>
         </tbody>
       </table>
+      {chart.discrete && (
+        <SampleTable chart={chart} index={at} select={select} />
+      )}
     </section>
+  );
+}
+
+function SampleTable({
+  chart,
+  index,
+  select,
+}: {
+  chart: Chart;
+  index: number;
+  select: (i: number) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>전체 표본 · {chart.rows.length}개</summary>
+      {open && (
+        <div style={{ maxHeight: "20rem", overflow: "auto" }}>
+          <table aria-label="전체 표본">
+            <thead>
+              <tr>
+                {chart.labels.map((label) => (
+                  <th key={label} scope="col">
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {chart.rows.map(([t, ...values], i) => (
+                <tr key={i}>
+                  <th scope="row">
+                    <button
+                      type="button"
+                      aria-pressed={index === i}
+                      onClick={() => select(i)}
+                    >
+                      {fmt(t)}
+                    </button>
+                  </th>
+                  {values.map((v, k) => (
+                    <td key={chart.labels[k + 1]}>{fmt(v)}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </details>
   );
 }

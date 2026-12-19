@@ -50,3 +50,22 @@ def test_continuous_spectrum_requires_real_parts():
   assert "점근 안정" in classify(s.diag(-1, -2))[0]
   assert "안장점" in classify(s.diag(1, -1))[0]
   assert "미확인" in classify(s.Matrix([[0, 1], [-1, 0]]))[0]
+
+
+def test_discrete_dynamics_and_singular_fixed_point():
+  import sympy as s
+
+  from engine.core import symbol
+  from engine.recurrence import recurrence
+
+  x = symbol("x")
+  options = {"state": "x", "initial": num(0), "periods": num(5)}
+  r = recurrence(x / 2 + 1, [], options)
+  assert [v[1] for v in r["chart"]["rows"][:3]] == [0, 1, 1.5]
+  assert r["rows"][0]["answer"] == "2"
+  r = recurrence(s.sqrt(x), [("domain", x >= 0)], options)
+  assert len(r["rows"]) == 2 and "미분 불능" in r["rows"][0]["label"]
+  assert "미확인" in recurrence(-x, [], options)["rows"][0]["label"]
+  y = symbol("y")
+  options.update(state="x,y", initial=node("matrix", num(0), num(0), value="1"))
+  assert "불안정" in recurrence(s.Matrix([x / 2, 2 * y]), [], options)["rows"][0]["label"]
