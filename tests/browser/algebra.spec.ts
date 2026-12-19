@@ -83,3 +83,18 @@ test("축소 QR과 우변의 최소제곱 잔차", async ({ page }) => {
   await expect(c.locator(".result")).toContainText("잔차 노름");
   await expect(c.locator(".answer")).toHaveCount(4);
 });
+
+test("SVD 절단 기준과 최소노름해 근사 재사용", async ({ page }) => {
+  const c = page.locator("article").first();
+  await c.locator(".source").fill("[1,1;1,1]");
+  await command(c, "svd");
+  await c.getByLabel("우변 b").fill("[2;2]");
+  await run(c);
+  await expect(c.locator("h3")).toContainText("수치 랭크 1");
+  await c
+    .locator(".answer")
+    .filter({ hasText: "최소노름해" })
+    .getByText("근삿값 사용")
+    .click();
+  await expect(page.locator("article").last()).toContainText("근사 입력");
+});

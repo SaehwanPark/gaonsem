@@ -57,6 +57,11 @@ function Next({
       {r.values.length > 1 && (
         <MathText text={(v.label ? v.label + "=" : "") + v.latex} />
       )}
+      {r.truncated && (
+        <button type="button" onClick={() => follow(r, v, "exact")}>
+          근삿값 사용
+        </button>
+      )}
       {ops.map((op) => (
         <button type="button" key={op} onClick={() => follow(r, v, op)}>
           {commands[op]}
