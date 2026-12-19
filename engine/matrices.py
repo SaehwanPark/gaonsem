@@ -91,3 +91,40 @@ def matrix_report(matrix, guards):
       label += " · 정방행렬에서만 역행렬 제공"
     rows.append(row(answer, label, tests, values(*choices)))
   return result("기약 행 사다리꼴과 가역성", rows, proof)
+
+
+def bases(a, m, pivots):
+  free = [j for j in range(a.cols) if j not in pivots]
+  null = s.zeros(a.cols, len(free))
+  for i, j in enumerate(free):
+    null[j, i] = 1
+    for r, p in enumerate(pivots):
+      null[p, i] = -m[r, j]
+  return null, a[:, pivots], m[: len(pivots), :]
+
+
+def basis_report(matrix, guards):
+  rows, proof = [], []
+  for a, m, cols, _, tests in cases(matrix, guards):
+    null, column, space = bases(a, m, cols)
+    if (a * null).applyfunc(s.simplify) != s.zeros(a.rows, null.cols):
+      raise Unsupported("영공간 검산 미확인")
+    proof.append(
+      "자유 열마다 단위 좌표를 주어 독립인 영공간 기저를 구성하고 AV=0을 확인했습니다."
+    )
+    proof.append(f"랭크 {len(cols)} + 영공간 차원 {null.cols} = 열 수 {a.cols}")
+    indices = ", ".join(str(j + 1) for j in cols) or "없음"
+    for title, name, v, size in [
+      ("영공간 · 열벡터", "V", null, null.cols),
+      ("열공간 · 원래 열 " + indices, "B", column, len(cols)),
+      ("행공간 · 행벡터", "R", space, len(cols)),
+    ]:
+      rows.append(
+        row(
+          latex(v) if size else r"\varnothing",
+          title + " · 차원 " + str(size) + ("" if size else " · 빈 기저, 영벡터만 포함"),
+          tests,
+          values((name, v)) if size else [],
+        )
+      )
+  return result("공간별 기저", rows, proof)

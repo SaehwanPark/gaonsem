@@ -50,3 +50,14 @@ test("기호 피벗의 두 분기와 역행렬", async ({ page }) => {
   await run(c);
   await expect(c.locator(".result")).toContainText("단위행렬");
 });
+
+test("열과 행 방향, 빈 영공간 기저", async ({ page }) => {
+  const c = page.locator("article");
+  await c.locator(".source").fill("[1,2,3;2,4,6]");
+  await command(c, "basis");
+  await run(c);
+  await expect(c.locator(".result")).toContainText("랭크 1 + 영공간 차원 2");
+  await c.locator(".source").fill("[1,0;0,1]");
+  await run(c);
+  await expect(c.locator(".answer").first()).toContainText("빈 기저");
+});
