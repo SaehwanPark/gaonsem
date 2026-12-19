@@ -375,9 +375,13 @@ export function NotebookCell({
               placeholder={
                 s.op === "data"
                   ? "x,y\n1,2\n2,4\n3,6"
-                  : s.op === "bellman"
-                    ? "보상 행렬 · 상태 행 × 행동 열  예) [2]"
-                    : "수식을 입력하세요.  예) (x^2-1)/(x-1)"
+                  : s.op === "distribution"
+                    ? s.options.measure === "분위수"
+                      ? "누적확률 예) 0.975"
+                      : "평가할 값 예) 0"
+                    : s.op === "bellman"
+                      ? "보상 행렬 · 상태 행 × 행동 열  예) [2]"
+                      : "수식을 입력하세요.  예) (x^2-1)/(x-1)"
               }
             />
           )}

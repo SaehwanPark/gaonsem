@@ -55,3 +55,24 @@ test("CSV 미리보기, 산점도와 선택한 열의 연결", async ({ page }) 
   });
   await expect(c.getByRole("alert")).toContainText("16 KiB");
 });
+test("정규·t 분위수와 이항 질량", async ({ page }) => {
+  const c = page.locator("article");
+  await command(c, "distribution");
+  await c.getByLabel("확률 계산").selectOption("분위수");
+  await c.locator(".source").fill("0.975");
+  await run(c);
+  const first = c.locator(".conclusion .math").first();
+  await expect(first).toHaveAttribute("data-tex", /^1.95996/);
+  await c.locator(".source").fill("10^(-80)");
+  await run(c);
+  await expect(first).toHaveAttribute("data-tex", /^- *18[.]99163/);
+  await c.locator(".source").fill("0.975");
+  await c.getByLabel("확률분포", { exact: true }).selectOption("t");
+  await run(c);
+  await expect(first).toHaveAttribute("data-tex", /^2.22813/);
+  await c.getByLabel("확률분포", { exact: true }).selectOption("이항");
+  await c.getByLabel("확률 계산").selectOption("확률·밀도");
+  await c.locator(".source").fill("2");
+  await run(c);
+  await expect(first).toHaveAttribute("data-tex", /frac.*3.*8/);
+});
