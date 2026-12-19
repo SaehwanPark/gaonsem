@@ -174,3 +174,34 @@ test("함수와 후속 대입을 순서대로 한 번씩 일괄 재계산", asyn
     "7",
   );
 });
+test("단위원, 열린 경계, 최적점 등고선과 SVG 저장", async ({ page }) => {
+  const c = page.locator("article");
+  await command(c, "contour");
+  await c.locator(".source").fill("x^2+y^2=1");
+  await run(c);
+  await expect(c.locator(".isoline.equation")).toHaveAttribute("d", /^M/);
+  await c.getByLabel("가로 좌표 조회").press("End");
+  await expect(c.locator(".contour output")).toContainText("(2, 0)");
+  await c.getByText("좌표 중심 확대").click();
+  await c.getByLabel("축별 구간 수").fill("80");
+  await c.locator(".source").fill("x>=0,y>0,x+y<=1");
+  await run(c);
+  await expect(c.locator(".contour .region")).toHaveCount(1);
+  await c.getByText("공통 영역", { exact: true }).click();
+  await expect(c.locator(".contour .region")).toHaveCount(0);
+  await expect(c.locator(".isoline.open")).toHaveAttribute(
+    "stroke-dasharray",
+    "5 5",
+  );
+  await expect(c.locator(".isoline.open")).toHaveAttribute("d", /^M[^M]+$/);
+  await c.getByLabel("축별 구간 수").fill("48");
+  await c.locator(".source").fill("x^2+y^2");
+  await c.getByLabel("제약", { exact: true }).fill("x+y=1");
+  await c.getByLabel("최적점 겹치기").selectOption("최소점");
+  await run(c);
+  await expect(c.locator(".contour")).toContainText("최소점 (0.5, 0.5)");
+  await expect(c.locator(".isoline.level")).toHaveCount(2);
+  const file = page.waitForEvent("download");
+  await c.getByText("SVG 저장").click();
+  expect((await file).suggestedFilename()).toContain(".svg");
+});

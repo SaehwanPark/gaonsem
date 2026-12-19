@@ -47,6 +47,35 @@ const optimize: Field[] = [
   },
 ];
 const fields: Record<string, Field[]> = {
+  contour: [
+    {
+      key: "bounds",
+      label: "축 범위 [왼쪽,오른쪽;아래,위]",
+      initial: "[-2,2;-2,2]",
+      matrix: true,
+    },
+    { key: "resolution", label: "축별 구간 수", initial: "48" },
+    {
+      key: "levels",
+      label: "높이 목록",
+      initial: "[1]",
+      vector: true,
+      optional: true,
+    },
+    {
+      key: "extremum",
+      label: "최적점 겹치기",
+      initial: "없음",
+      choices: ["없음", "최소점", "최대점"],
+    },
+    {
+      key: "marker",
+      label: "추가 좌표 (선택)",
+      initial: "",
+      matrix: true,
+      optional: true,
+    },
+  ],
   sweep: [
     {
       key: "sequence",

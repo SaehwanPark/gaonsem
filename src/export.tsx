@@ -61,7 +61,7 @@ export function markdown(
     optionSummary(c.settings.op, c.settings.options),
     c.settings.vars.join(", "),
     c.settings.op === "substitute" ? c.settings.bindings : "",
-    ["minimize", "maximize"].includes(c.settings.op)
+    ["minimize", "maximize", "contour"].includes(c.settings.op)
       ? c.settings.constraints
       : "",
     c.settings.assume,
@@ -199,6 +199,33 @@ export function markdown(
           ...report.rows.map(line),
         ].join("\n"),
     );
+  }
+  const field = c.snapshot?.result.field;
+  if (field && all) {
+    out.push(
+      "좌표축 " +
+        field.axes.join(", ") +
+        " · 격자 " +
+        field.n +
+        " × " +
+        field.n +
+        " · 연결 보류 " +
+        field.blocked.length,
+    );
+    for (const layer of field.layers)
+      out.push(
+        layer.label +
+          " · " +
+          (layer.kind === "open"
+            ? "열린 경계"
+            : layer.kind === "closed"
+              ? "닫힌 경계"
+              : layer.kind === "level"
+                ? "등고선"
+                : "등식"),
+      );
+    for (const m of field.markers)
+      out.push(m.label + " (" + m.at.join(", ") + ")");
   }
   const heat = c.snapshot?.result.heat;
   if (heat && all) {
