@@ -110,3 +110,17 @@ def test_constants_and_variables():
     "guaranteed": True,
   }
   assert not numeric(e, 30, True)["guaranteed"]
+
+
+def test_polynomial_tuples_free_family_and_exclusions():
+  solved = Solver([x * x + y * y - 1, x - y], [x, y], []).run()
+  assert len(solved["rows"]) == 2
+  assert all(r["status"] == "complete" and len(r["values"]) == 2 for r in solved["rows"])
+  family = Solver([x * y, x], [x, y], []).run()
+  assert family["rows"][0]["label"] == "자유변수"
+  restricted = Solver(
+    [(x * x - 1) / (x - 1), y * y - 1], [x, y], [("domain", s.Ne(x, 1))]
+  ).run()
+  assert len(restricted["rows"]) == 2
+  assert all(r["values"][0]["source"] == "-1" for r in restricted["rows"])
+  assert Solver([x * y - a, x - y], [x, y], []).run()["rows"][0]["status"] == "unresolved"

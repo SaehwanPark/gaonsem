@@ -71,6 +71,8 @@ class Solver:
     self.rows.append(row(r"\varnothing", "해 없음", guards, status="complete"))
 
   def fresh(self, n):
+    if n == 0:
+      return []
     free = []
     for i in range(len(self.used) + n + 1):
       t = symbol("t" if not i else f"t_{i}")
@@ -242,13 +244,76 @@ class Solver:
         else:
           self.empty(branch)
 
+  def polynomial_system(self, equations):
+    xs = self.variables
+    try:
+      if len(xs) > 4 or any(
+        not f.is_polynomial(*xs)
+        or f.free_symbols - set(xs)
+        or s.Poly(f, *xs).total_degree() > 4
+        for f in equations
+      ):
+        raise NotImplementedError
+      basis = s.groebner(equations, *xs, domain=s.QQ)
+      self.proof.append("동치인 그뢰브너 기저 " + inline(s.Tuple(*basis)))
+      if list(basis) == [1]:
+        self.empty(self.params)
+        return
+      if all(p.total_degree() <= 1 for p in basis.polys):
+        a, b = s.linear_eq_to_matrix(list(basis), xs)
+        self.linear(a.row_join(b), self.params)
+        return
+      complete = basis.is_zero_dimensional
+      if complete:
+        candidates = s.solve_poly_system(list(basis), *xs, strict=True)
+        if candidates is None:
+          raise NotImplementedError
+        self.proof.append("영차원 기저의 모든 대수적 해를 구해 실수 여부를 검사했습니다.")
+      else:
+        candidates = s.nonlinsolve(list(basis), xs)
+        if not isinstance(candidates, s.FiniteSet):
+          raise NotImplementedError
+        self.proof.append("양의 차원 해족에서 누락된 성분이 있을 수 있습니다.")
+      for candidate in candidates:
+        if any(not isinstance(v, s.Expr) for v in candidate):
+          complete = False
+          continue
+        if any(v.is_real is False for v in candidate):
+          continue
+        if any(v.is_real is None for v in candidate):
+          complete = False
+          continue
+        params = [x for x in xs if any(v.has(x) for v in candidate)]
+        free = self.fresh(len(params))
+        mapping = dict(zip(params, free, strict=True))
+        point = [v.xreplace(mapping) for v in candidate]
+        self.answer([point], self.params, free, partial=not complete)
+        if self.rows[-1]["label"] == "해 없음":
+          self.rows.pop()
+      if not complete:
+        self.unresolved(self.params, "나머지 실수 해족의 완전성 미확인")
+      elif not self.rows:
+        self.empty(self.params)
+    except (
+      ValueError,
+      TypeError,
+      NotImplementedError,
+      s.PolynomialError,
+      s.polys.polyerrors.CoercionFailed,
+      s.polys.polyerrors.UnsolvableFactorError,
+    ):
+      self.unresolved(
+        self.params,
+        "유리수 계수, 미지수 4개와 4차 이하의 다항 연립식에서 전체 해를 확인할 수 있는지 검사합니다. 매개변수나 미해결 인수가 남아 있습니다.",
+      )
+
   def run(self):
     reduced = [s.cancel(f).as_numer_denom()[0] for f in self.originals]
     try:
       a, b = s.linear_eq_to_matrix(reduced, self.variables)
     except (ValueError, NonlinearError):
       if len(self.variables) != 1 or len(reduced) != 1:
-        self.unresolved(self.params, "비선형 연립식은 선형 소거 범위 밖입니다.")
+        self.polynomial_system(reduced)
       else:
         x = self.variables[0]
         f = reduced[0]
