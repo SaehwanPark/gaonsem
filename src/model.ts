@@ -13,7 +13,7 @@ import {
   isCondition,
   display,
 } from "./parser";
-export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.48.0";
+export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.49.0";
 export const commands = {
   exact: "정확히 계산",
   contour: "등고선·영역",
