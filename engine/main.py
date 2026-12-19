@@ -37,6 +37,7 @@ from .regions import solve_region
 from .roots import roots
 from .series import summation, taylor
 from .solve import Solver
+from .statistics import describe
 
 
 def expression(answer, guards, proof, title="정확한 값"):
@@ -179,6 +180,8 @@ def calculate(data):
     return distribution(f, guards, data["options"])
   if op == "moments":
     return moments(f, guards, data["options"])
+  if op == "stats":
+    return describe(f, guards, data.get("sample"))
   if op == "integrate":
     return primitive(f, variables[0], guards)
   if op == "multiple":
