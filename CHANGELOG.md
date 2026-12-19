@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.22.0 · 2026-12-19
+
+- [#70](https://github.com/SaehwanPark/gaonsem/pull/70) 일변수 부등식의 교집합과 두 변수 선형 영역의 반복 적분 연결을 지원한다.
+
 ## 0.21.0 · 2026-12-19
 
 - [#69](https://github.com/SaehwanPark/gaonsem/pull/69) 축소 SVD와 절단 의사역행렬, 수치 랭크와 최소노름해를 표시한다.

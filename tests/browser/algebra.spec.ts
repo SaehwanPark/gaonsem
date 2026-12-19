@@ -98,3 +98,20 @@ test("SVD 절단 기준과 최소노름해 근사 재사용", async ({ page }) =
     .click();
   await expect(page.locator("article").last()).toContainText("근사 입력");
 });
+
+test("선형 영역의 투영을 반복 적분에 재사용한다", async ({ page }) => {
+  const c = page.locator("article").first();
+  await c.locator(".source").fill("x>=0,y>=0,x+y<=1");
+  await command(c, "inequality");
+  for (const v of ["x", "y"]) await c.getByLabel("변수 " + v).click();
+  await run(c);
+  await c.getByText("영역으로 반복 적분").click();
+  const d = page.locator("article").last();
+  await run(d);
+  await expect(d.locator(".conclusion .math")).toHaveAttribute(
+    "data-tex",
+    "\\frac{1}{2}",
+  );
+  await c.locator(".source").fill("x+y<=2");
+  await expect(d.locator(".result")).toContainText("재계산 필요");
+});
