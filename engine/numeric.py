@@ -10,6 +10,10 @@ from .core import Unsupported
 
 def interval(expr):
   iv = mp.iv
+  if expr is s.pi:
+    return iv.pi
+  if expr is s.E:
+    return iv.e
   if expr.is_Rational:
     return iv.mpf(int(expr.p)) / iv.mpf(int(expr.q))
   if expr.is_Add:

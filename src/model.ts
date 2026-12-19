@@ -125,7 +125,7 @@ const cellSchema = z.strictObject({
   visual: z.boolean(),
 });
 const docSchema = z.strictObject({
-  format: z.literal(1),
+  format: z.union([z.literal(1), z.literal(2)]),
   name: str,
   cells: z.array(cellSchema).min(1).max(200),
 });
@@ -177,7 +177,7 @@ export function cell(
   };
 }
 export function documentFile(cells = [cell()], name = "제목 없는 문서"): Doc {
-  return { format: 1, name, cells };
+  return { format: 2, name, cells };
 }
 export const byteLimit = 5 * 1024 * 1024;
 function branchesOf(res: Result) {
@@ -186,12 +186,44 @@ function branchesOf(res: Result) {
 function validateCondition(t: Cell["inherited"][number]) {
   if (!isCondition(parse(t.source))) throw Error("지원하지 않는 조건입니다.");
 }
+// In v1, both Greek pi and MathLive's exponentialE were assignable symbols.
+function migrateSymbols(doc: Doc) {
+  const convert = (s: string) =>
+    s
+      .replace(/\\pi(?![a-zA-Z])|π/g, "\\varpi ")
+      .replace(/\\exponentialE/g, "e");
+  const rewrite = (v: { source: string }) => {
+    v.source = convert(v.source);
+  };
+  for (const c of doc.cells) {
+    if (c.kind === "text") continue;
+    rewrite(c);
+    for (const key of [
+      "assume",
+      "bindings",
+      "constraints",
+      "original",
+    ] as const)
+      c.settings[key] = convert(c.settings[key]);
+    for (const d of Object.values(c.settings.table)) d.value = convert(d.value);
+    c.inherited.forEach(rewrite);
+    c.related?.forEach(rewrite);
+    if (c.snapshot)
+      for (const r of branchesOf(c.snapshot.result)) {
+        r.conditions.forEach(rewrite);
+        r.values.forEach(rewrite);
+        r.details?.forEach(rewrite);
+      }
+  }
+  doc.format = 2;
+}
 export function loadDocument(raw: string) {
   if (new Blob([raw]).size > byteLimit)
     throw Error("문서는 5 MB까지 열 수 있습니다.");
   const parsed = docSchema.safeParse(JSON.parse(raw));
   if (!parsed.success) throw Error("문서 형식 또는 버전을 확인하세요.");
   const doc = parsed.data;
+  if (doc.format === 1) migrateSymbols(doc);
   const ids = new Set<string>();
   const resultIds = new Set<string>();
   for (const c of doc.cells) {
