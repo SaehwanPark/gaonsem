@@ -14,6 +14,7 @@ import {
 export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.21.0";
 export const commands = {
   exact: "정확히 계산",
+  inequality: "부등식 풀이",
   svd: "특이값·의사역행렬",
   decompose: "LU·QR 분해",
   eigen: "고유값·대각화",
@@ -69,6 +70,16 @@ const row = z.strictObject({
     "limit",
     "undecided",
   ]),
+  region: z
+    .strictObject({
+      axis0: str,
+      axis1: str,
+      lo0: str,
+      lo1: str,
+      hi0: str,
+      hi1: str,
+    })
+    .optional(),
   truncated: z.boolean().optional(),
   approximate: z
     .strictObject({
@@ -330,6 +341,11 @@ export function linked(doc: Doc, c: Cell) {
   );
 }
 function sameDetails(row: Row, c: Cell) {
+  if (
+    row.region &&
+    !Object.entries(row.region).every(([k, v]) => c.settings.options[k] === v)
+  )
+    return false;
   const a = row.details ?? [],
     b = c.related ?? [];
   return (
@@ -403,6 +419,7 @@ export function follow(
 ) {
   const c = cell(value.source, {
     system: parent.settings.system,
+    options: row.region ?? {},
     op,
     original:
       op === "plot" && parent.settings.op === "simplify" ? parent.source : "",
@@ -566,6 +583,7 @@ export function prepare(c: Cell) {
     "taylor",
     "sum",
     "limit",
+    "inequality",
     "solve",
     "plot",
     "gradient",
@@ -597,7 +615,9 @@ export function prepare(c: Cell) {
         "assume",
       );
   } else if (s.op === "complex") bad("복소수 범위를 선택하세요.", "system");
-  if (s.op === "solve") {
+  if (s.op === "inequality") {
+    if (!es.every(isCondition)) bad("부등식이나 등식을 입력하세요.", "source");
+  } else if (s.op === "solve") {
     if (!es.every((e) => e.op === "="))
       bad("방정식마다 등호를 넣으세요.", "source");
   } else if (es.some(isCondition) || es.length !== 1)

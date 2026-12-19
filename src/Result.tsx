@@ -39,6 +39,12 @@ function Next({
   } catch {
     return null;
   }
+  if (r.region)
+    return (
+      <button type="button" onClick={() => follow(r, v, "multiple")}>
+        영역으로 반복 적분
+      </button>
+    );
   const ops: Op[] = complex
     ? count
       ? ["substitute"]

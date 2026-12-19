@@ -25,6 +25,7 @@ from .matrices import basis_report, eigen_report, matrix_report
 from .numeric import numeric
 from .optimization import optimize
 from .plot import graph
+from .regions import solve_region
 from .series import summation, taylor
 from .solve import Solver
 
@@ -69,6 +70,9 @@ def calculate(data):
   for test in data["assume"]:
     reader.guard(reader.read(test), "assumption")
   variables = [ctx.table.get(k, symbol(k)) for k in data["vars"]]
+  if op == "inequality":
+    tests = [reader.read(e) for e in data["es"]]
+    return solve_region(variables, tests, reader.guards)
   if op == "sum":
     key = data["vars"][0]
     if (
