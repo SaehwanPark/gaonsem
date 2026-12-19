@@ -97,3 +97,28 @@ test("베르누이 확률의 조건과 밀도 모멘트", async ({ page }) => {
     /frac.*1.*18/,
   );
 });
+test("결측 제외 뒤 표본분산과 열 간 상관계수", async ({ page }) => {
+  const c = page.locator("article").first();
+  await command(c, "data");
+  await c.locator(".source").fill("x,y\n1,6\n9,\n2,4\n3,2");
+  await run(c);
+  await c
+    .getByRole("button", { name: "기술통계", exact: true })
+    .first()
+    .click();
+  const child = page.locator("article").nth(1);
+  await run(child);
+  await expect(child.locator(".result")).toContainText("결측 제외 행 · 2");
+  await expect(
+    child
+      .locator(".answer")
+      .filter({ hasText: "x 표본분산" })
+      .locator(".conclusion .math"),
+  ).toHaveAttribute("data-tex", "1");
+  await expect(
+    child
+      .locator(".answer")
+      .filter({ hasText: "상관계수" })
+      .locator(".conclusion .math"),
+  ).toHaveAttribute("data-tex", "-1");
+});

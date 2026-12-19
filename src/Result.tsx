@@ -66,6 +66,11 @@ function Next({
         <MathText text={(v.label ? v.label + "=" : "") + v.latex} />
       )}
       {r.sample && (
+        <button type="button" onClick={() => follow(r, v, "stats")}>
+          기술통계
+        </button>
+      )}
+      {r.sample && (
         <button type="button" onClick={() => follow(r, v, "exact")}>
           상수 행렬로 변환
         </button>
