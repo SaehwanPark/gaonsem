@@ -123,9 +123,10 @@ const cellSchema = z.strictObject({
   snapshot: snapshot.optional(),
   approx: z.boolean(),
   visual: z.boolean(),
+  reviewCalls: z.boolean().optional(),
 });
 const docSchema = z.strictObject({
-  format: z.union([z.literal(1), z.literal(2)]),
+  format: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   name: str,
   cells: z.array(cellSchema).min(1).max(200),
 });
@@ -177,7 +178,7 @@ export function cell(
   };
 }
 export function documentFile(cells = [cell()], name = "제목 없는 문서"): Doc {
-  return { format: 2, name, cells };
+  return { format: 3, name, cells };
 }
 export const byteLimit = 5 * 1024 * 1024;
 function branchesOf(res: Result) {
@@ -224,6 +225,28 @@ export function loadDocument(raw: string) {
   if (!parsed.success) throw Error("문서 형식 또는 버전을 확인하세요.");
   const doc = parsed.data;
   if (doc.format === 1) migrateSymbols(doc);
+  if (doc.format < 3) {
+    for (const c of doc.cells) {
+      const s = c.settings;
+      if (
+        c.kind === "math" &&
+        [
+          c.source,
+          s.assume,
+          s.constraints,
+          s.bindings,
+          s.original,
+          ...Object.values(s.table).map((d) => d.value),
+        ].some((t) =>
+          /(?:tan|a(?:rc)?(?:sin|cos|tan)|sinh|cosh|tanh)\s*(?:\\left\s*)?\(/.test(
+            t,
+          ),
+        )
+      )
+        c.reviewCalls = true;
+    }
+    doc.format = 3;
+  }
   const ids = new Set<string>();
   const resultIds = new Set<string>();
   for (const c of doc.cells) {
@@ -502,6 +525,10 @@ function plotSettings(s: Settings, params: string[]) {
   };
 }
 export function prepare(c: Cell) {
+  if (c.reviewCalls)
+    throw new Diagnostic(
+      "이전 문서의 함수 표기를 확인하세요. 곱셈이라면 *를 넣으세요.",
+    );
   const es = expressions(c);
   const s = c.settings;
   const all = symbols(c, es);
