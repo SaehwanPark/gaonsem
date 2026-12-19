@@ -115,3 +115,15 @@ test("선형 영역의 투영을 반복 적분에 재사용한다", async ({ pag
   await c.locator(".source").fill("x+y<=2");
   await expect(d.locator(".result")).toContainText("재계산 필요");
 });
+
+test("원의 두 교점과 자유변수의 검산", async ({ page }) => {
+  const c = page.locator("article");
+  for (const input of ["x^2+y^2=1\nx=y", "xy=0\nx=0"]) {
+    await c.locator(".source").fill(input);
+    for (const v of ["x", "y"]) await c.getByLabel("변수 " + v).click();
+    await run(c);
+    if (input.startsWith("xy"))
+      await expect(c.locator(".result")).toContainText("자유변수");
+    else await expect(c.locator(".answer")).toHaveCount(2);
+  }
+});
