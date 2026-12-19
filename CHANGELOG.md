@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.42.0 · 2026-12-19
+
+- [#90](https://github.com/SaehwanPark/gaonsem/pull/90) 균일 표본의 단측 이산 푸리에 스펙트럼과 위상, 역변환 오차를 제공합니다.
+
 ## 0.41.0 · 2026-12-19
 
 - [#89](https://github.com/SaehwanPark/gaonsem/pull/89) 실수 푸리에 급수 계수·부분합과 연속 각주파수 변환·역변환을 제공합니다.

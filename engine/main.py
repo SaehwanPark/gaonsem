@@ -21,6 +21,7 @@ from .core import (
 )
 from .decompose import decompose, svd_report
 from .demand import statics
+from .dft import spectrum
 from .distributions import distribution
 from .fourier import fourier
 from .inference import hypothesis
@@ -197,6 +198,8 @@ def calculate(data):
     return likelihood(f, guards, data.get("sample"), data["options"])
   if op == "fourier":
     return fourier(f, guards, data["options"])
+  if op == "dft":
+    return spectrum(f, guards, data.get("sample"), data["options"])
   if op == "integrate":
     return primitive(f, variables[0], guards)
   if op == "multiple":

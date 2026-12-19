@@ -78,3 +78,28 @@ test("푸리에 부분합과 각주파수 변환", async ({ page }) => {
   await expect(c.locator("h3")).toHaveText("연속 푸리에 역변환");
   await expect(c.locator(".result")).toContainText("순변환 잔차 0");
 });
+test("표의 중간 결측을 시간 간격이 일정한 신호로 간주하지 않는다", async ({
+  page,
+}) => {
+  const table = page.locator("article").first();
+  await command(table, "data");
+  await table.locator(".source").fill("signal\n1\n\n0\n-1");
+  await run(table);
+  await table.getByRole("button", { name: "스펙트럼" }).click();
+  const spectrum = page.locator("article").last();
+  await spectrum.locator(".execute .primary").click();
+  await expect(spectrum).toContainText("시간 간격을 확인할 수 없습니다");
+});
+
+test("단측 스펙트럼과 미정의 위상", async ({ page }) => {
+  const c = page.locator("article");
+  await command(c, "dft");
+  await c
+    .locator(".source")
+    .fill("[1,sqrt(2)/2,0,-sqrt(2)/2,-1,-sqrt(2)/2,0,sqrt(2)/2]");
+  await run(c);
+  const rows = c.locator(".report tbody tr");
+  await expect(rows.nth(1).locator("td").first()).toHaveText("1");
+  await expect(rows.first().locator("td").last()).toHaveText("미정의");
+  await expect(c.locator(".series")).toContainText("Hz");
+});
