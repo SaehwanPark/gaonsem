@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.28.0 · 2026-12-19
+
+- [#76](https://github.com/SaehwanPark/gaonsem/pull/76) 선언한 미지 함수와 도함수로 상미분방정식의 일반해와 초기·경계 조건을 검산한다.
+
 ## 0.27.0 · 2026-12-19
 
 - [#75](https://github.com/SaehwanPark/gaonsem/pull/75) 수치 최적화에서 시작점별 후보, 목적값, 제약 위반량과 종료 사유를 표시한다.
