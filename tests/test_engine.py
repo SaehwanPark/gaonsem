@@ -92,3 +92,21 @@ def test_quadratic_discriminant_branches():
   assert [len(r["values"]) for r in solved["rows"]] == [2, 1, 0, 1, 0, 0]
   simple = Solver([a * x * x - b], [x], []).run()
   assert [t["source"] for t in simple["rows"][1]["conditions"]] == ["a!=0", "b=0"]
+
+
+def test_constants_and_variables():
+  from engine.core import source
+
+  read = Reader().read
+  pi, e = (read({"op": "const", "value": v, "args": []}) for v in ("pi", "e"))
+  assert s.sin(pi) == 0 and s.log(e) == 1
+  assert (pi + e).free_symbols == set()
+  assert source(symbol("pi")) == r"\varpi"
+  assert source(pi) == r"\pi"
+  assert source(e) == r"\mathrm{e}"
+  assert numeric(pi, 30, False) == {
+    "decimal": "3.14159265358979323846264338328",
+    "digits": 30,
+    "guaranteed": True,
+  }
+  assert not numeric(e, 30, True)["guaranteed"]

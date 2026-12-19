@@ -2,14 +2,29 @@
 
 import sympy as s
 from sympy.core.relational import Relational
+from sympy.printing.latex import LatexPrinter
 
 
 class Unsupported(ValueError):
   pass
 
 
+class MathPrinter(LatexPrinter):
+  def _print(self, expr, **kwargs):
+    if expr is s.E:
+      return r"\mathrm{e}"
+    return super()._print(expr, **kwargs)
+
+
 def latex(value):
-  return s.latex(value, mat_delim="(", mat_str="matrix", ln_notation=True)
+  return MathPrinter(
+    {
+      "mat_delim": "(",
+      "mat_str": "matrix",
+      "ln_notation": True,
+      "symbol_names": {symbol("pi"): r"\varpi"},
+    }
+  ).doprint(value)
 
 
 def inline(expr):
@@ -22,10 +37,16 @@ def symbol(name):
 
 def source(x):
   """Round-trip syntax is deliberately smaller than the display language."""
+  if x is s.pi:
+    return r"\pi"
+  if x is s.E:
+    return r"\mathrm{e}"
   if isinstance(x, s.Transpose):
     return "(" + source(x.arg) + ")^T"
   if isinstance(x, (s.Symbol, s.MatrixSymbol)):
     base, _, index = x.name.partition("_")
+    if base == "pi":
+      base = "varpi"
     return (base if len(base) == 1 else "\\" + base) + ("_" + index if index else "")
   if isinstance(x, s.Integer):
     return str(x)
@@ -134,6 +155,12 @@ class Reader:
     v = e["value"]
     if op == "sym":
       return self.table.get(v, symbol(v))
+    if op == "const":
+      if v == "pi":
+        return s.pi
+      if v == "e":
+        return s.E
+      raise Unsupported("지원하지 않는 상수입니다.")
     if op == "num":
       return s.Rational(v)
     args = [self.read(child) for child in e["args"]]

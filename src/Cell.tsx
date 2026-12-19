@@ -141,6 +141,28 @@ export function NotebookCell({
           : s.op;
     edit({ source: value, settings: { ...s, op, vars: [] } });
   }
+  function insertConstant(value: string) {
+    if (visual) {
+      const mf = document
+        .getElementById(c.id)
+        ?.querySelector<import("mathlive").MathfieldElement>("math-field");
+      mf?.focus();
+      mf?.insert(value);
+      return;
+    }
+    const input = source.current;
+    if (!input) return;
+    const pos = input.selectionStart + value.length;
+    update(
+      c.source.slice(0, input.selectionStart) +
+        value +
+        c.source.slice(input.selectionEnd),
+    );
+    requestAnimationFrame(() => {
+      input.focus();
+      input.setSelectionRange(pos, pos);
+    });
+  }
   function focusError() {
     if (!error) return;
     if (error.field === "source" && c.visual) edit({ visual: false });
@@ -323,6 +345,26 @@ export function NotebookCell({
               onChange={(e) => update(e.target.value)}
               placeholder={"수식을 입력하세요.  예) (x^2-1)/(x-1)"}
             />
+          )}
+          {!c.ref && (
+            <div className="line">
+              <small>상수</small>
+              <button
+                type="button"
+                title="원주율"
+                onClick={() => insertConstant("\\pi ")}
+              >
+                π
+              </button>
+              <button
+                type="button"
+                title="자연상수"
+                onClick={() => insertConstant("\\mathrm{e}")}
+              >
+                ℯ
+              </button>
+              <small>변수는 e, {"\\varpi"}</small>
+            </div>
           )}
           {s.op === "solve" && !c.ref && (
             <button

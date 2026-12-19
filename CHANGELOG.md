@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.5.0 · 2026-12-19
+
+- [#53](https://github.com/SaehwanPark/gaonsem/pull/53) 원주율과 자연상수의 정확식과 근삿값을 구분한다. 형식 1에서 사용하던 기호는 변수로 유지한다.
+
 ## 0.4.0 · 2026-12-19
 
 - [#52](https://github.com/SaehwanPark/gaonsem/pull/52) 미지원 함수 호출과 잘못된 인수를 실행 전에 표시한다.

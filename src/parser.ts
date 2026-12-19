@@ -53,7 +53,10 @@ const aliases = new Map(
     "∈": "in",
     "\\mathbb{Z}": "ℤ",
     Z: "Z",
-    "\\exponentialE": "e",
+    "\\exponentialE": "ℯ",
+    "\\mathrm{e}": "ℯ",
+    "\\varpi": "pi",
+    ϖ: "pi",
   }),
 );
 for (const [i, c] of [..."αβγδεζηθικλμνξοπρστυφχψω"].entries()) {
@@ -62,10 +65,13 @@ for (const [i, c] of [..."αβγδεζηθικλμνξοπρστυφχψω"].ent
   aliases.set("\\" + name, name);
   if (name.length > 1) aliases.set(name, name);
 }
+aliases.set("π", "π");
+aliases.set("\\pi", "π");
+const constant = (t: string) => t === "π" || t === "ℯ";
 const funcs = ["sqrt", "sin", "cos", "ln", "log", "exp", "abs"];
 for (const f of funcs) aliases.set("\\" + f, f);
 const tokenRe =
-  /\\(?:begin|end)\{(?:p|b)?matrix\}|\\\\|\\exponentialE|\\operatorname\{[a-zA-Z]+\}|[a-zA-Z]{2,}(?=\s*(?:\\left\s*)?\()|\s+|\\(?:left|right|,|;|!|quad| )|\\mathbb\{Z\}|\\[a-zA-Z]+|\\\||\d+(?:\.\d+)?|\.\d+|sqrt|sin|cos|exp|abs|log|ln|lambda|alpha|beta|gamma|theta|<=|>=|!=|\|\||./gsu;
+  /\\(?:begin|end)\{(?:p|b)?matrix\}|\\\\|\\mathrm\{e\}|\\exponentialE|\\operatorname\{[a-zA-Z]+\}|[a-zA-Z]{2,}(?=\s*(?:\\left\s*)?\()|\s+|\\(?:left|right|,|;|!|quad| )|\\mathbb\{Z\}|\\[a-zA-Z]+|\\\||\d+(?:\.\d+)?|\.\d+|sqrt|sin|cos|exp|abs|log|ln|lambda|alpha|beta|gamma|theta|<=|>=|!=|\|\||./gsu;
 type Token = { text: string; start: number; end: number };
 function tokenize(s: string) {
   if (s.length > 4096)
@@ -192,7 +198,8 @@ function read(source: string) {
       take();
       return node("sym", [], token.start, token.end, token.text);
     }
-    if (["frac", "sqrt"].includes(token.text)) return primary();
+    if (constant(token.text) || ["frac", "sqrt"].includes(token.text))
+      return primary();
     fail(message);
   }
   function primary(): Expr {
@@ -202,6 +209,10 @@ function read(source: string) {
       if (t === ".") fail("소수점 뒤에 숫자가 필요합니다.");
       take();
       return node("num", [], start, end, t);
+    }
+    if (constant(t)) {
+      take();
+      return node("const", [], start, end, t === "π" ? "pi" : "e");
     }
     if (symbol(t)) {
       take();
@@ -305,6 +316,7 @@ function read(source: string) {
         openDivision = t === "/" && !["(", "{"].includes(peek());
         e = binary(t, e, unary());
       } else if (
+        constant(t) ||
         symbol(t) ||
         funcs.includes(t) ||
         ["(", "frac", "["].includes(t) ||
@@ -365,8 +377,11 @@ export function names(es: Expr[]) {
 export function display(name: string) {
   const [base, index] = name.split("_");
   return (
-    (greek.includes(base) ? "\\" + base + " " : base) +
-    (index ? "_{" + index + "}" : "")
+    (base === "pi"
+      ? "\\varpi "
+      : greek.includes(base)
+        ? "\\" + base + " "
+        : base) + (index ? "_{" + index + "}" : "")
   );
 }
 export function tex(e: Expr, parent = 0): string {
@@ -390,6 +405,8 @@ export function tex(e: Expr, parent = 0): string {
       )[op] ?? 5);
   let out = "";
   switch (op) {
+    case "const":
+      return value === "pi" ? "\\pi " : "\\mathrm{e}";
     case "num":
       return value;
     case "sym":

@@ -118,7 +118,7 @@ test("저장, 재계산 전파, 출처 재연결과 잘못된 문서 거부", ()
   expect(linked(repeat, repeat.cells[1])).toBe(true);
   const other = completed(edit, root.id, { ...answer, rows: [] }, "other");
   expect(linked(other, other.cells[1])).toBe(false);
-  expect(() => loadDocument(JSON.stringify({ ...doc, format: 2 }))).toThrow();
+  expect(() => loadDocument(JSON.stringify({ ...doc, format: 99 }))).toThrow();
   expect(() =>
     loadDocument(JSON.stringify(documentFile([root, root]))),
   ).toThrow("중복");
@@ -257,4 +257,26 @@ describe("함수 이름과 곱셈", () => {
   ])("%s 해석", (source, op) => {
     expect(parse(source).op).toBe(op);
   });
+});
+
+test("상수와 동명의 기호는 수식 왕복과 버전 1 복원 뒤에도 구분된다", () => {
+  for (const s of ["π", "\\pi", "ℯ", "\\mathrm{e}", "\\exponentialE"])
+    expect(parse(tex(parse(s)))).toMatchObject({
+      op: "const",
+      value: parse(s).value,
+    });
+  const old = cell("\\pi+\\exponentialE", {
+    op: "substitute",
+    bindings: "π=1,e=2",
+  });
+  const doc = loadDocument(
+    JSON.stringify({ ...documentFile([old]), format: 1 }),
+  );
+  expect(doc.format).toBe(2);
+  const restored = loadDocument(JSON.stringify(doc));
+  expect(prepare(restored.cells[0]).es[0].args.map((e) => e.op)).toEqual([
+    "sym",
+    "sym",
+  ]);
+  expect(prepare(cell("sin(π)+ln(ℯ)")).vars).toEqual([]);
 });
