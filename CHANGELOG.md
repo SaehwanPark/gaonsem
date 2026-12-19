@@ -1,5 +1,9 @@
 # 변경 이력
 
+## 0.14.0 · 2026-12-19
+
+- [#62](https://github.com/SaehwanPark/gaonsem/pull/62) 테일러 다항식의 최고차수, 나머지 차수와 근사 출처를 표시한다.
+
 ## 0.13.0 · 2026-12-19
 
 - [#61](https://github.com/SaehwanPark/gaonsem/pull/61) 반복 적분에서 순서와 변수 경계를 편집하고 중간 결과를 확인한다.

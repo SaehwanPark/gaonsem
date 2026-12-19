@@ -22,6 +22,7 @@ from .limits import limits
 from .numeric import numeric
 from .optimization import optimize
 from .plot import graph
+from .series import taylor
 from .solve import Solver
 
 
@@ -123,6 +124,8 @@ def calculate(data):
     return multiple(f, guards, data["options"])
   if op == "definite":
     return definite(f, variables[0], guards, data["options"])
+  if op == "taylor":
+    return taylor(f, variables[0], guards, data["options"])
   if op == "limit":
     return limits(f, variables[0], guards, data["options"])
   if op == "plot":
