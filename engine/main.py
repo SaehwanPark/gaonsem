@@ -26,6 +26,7 @@ from .integrals import definite, multiple, primitive
 from .ivp import ivp
 from .limits import limits
 from .matrices import basis_report, eigen_report, matrix_report
+from .moments import moments
 from .numeric import numeric
 from .ode import solve_ode
 from .optimization import optimize
@@ -176,6 +177,8 @@ def calculate(data):
     return bellman(f, guards, data["options"])
   if op == "distribution":
     return distribution(f, guards, data["options"])
+  if op == "moments":
+    return moments(f, guards, data["options"])
   if op == "integrate":
     return primitive(f, variables[0], guards)
   if op == "multiple":

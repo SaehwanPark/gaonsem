@@ -76,3 +76,24 @@ test("정규·t 분위수와 이항 질량", async ({ page }) => {
   await run(c);
   await expect(first).toHaveAttribute("data-tex", /frac.*3.*8/);
 });
+test("베르누이 확률의 조건과 밀도 모멘트", async ({ page }) => {
+  const c = page.locator("article");
+  await command(c, "moments");
+  await c.locator(".source").fill("x");
+  await run(c);
+  await expect(c.locator(".conditions").first().locator(".math")).toHaveCount(
+    2,
+  );
+  await c.locator(".source").fill("1/x");
+  await run(c);
+  await expect(
+    c.locator(".conditions").first().locator('.math[data-tex="p = 1"]'),
+  ).toHaveCount(1);
+  await c.locator(".source").fill("x");
+  await c.getByLabel("확률 모형").selectOption("밀도");
+  await run(c);
+  await expect(c.locator(".conclusion .math").last()).toHaveAttribute(
+    "data-tex",
+    /frac.*1.*18/,
+  );
+});

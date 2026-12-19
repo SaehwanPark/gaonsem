@@ -47,6 +47,64 @@ const optimize: Field[] = [
   },
 ];
 const fields: Record<string, Field[]> = {
+  moments: [
+    {
+      key: "law",
+      label: "확률 모형",
+      initial: "베르누이",
+      choices: [
+        "베르누이",
+        "이항",
+        "포아송",
+        "정규",
+        "지수",
+        "확률표",
+        "결합표",
+        "밀도",
+      ],
+    },
+    { key: "p", label: "성공 확률", initial: "p", when: ["law", "베르누이"] },
+    { key: "p", label: "성공 확률", initial: "1/2", when: ["law", "이항"] },
+    { key: "n", label: "시행 횟수", initial: "3", when: ["law", "이항"] },
+    { key: "mu", label: "평균", initial: "2", when: ["law", "포아송"] },
+    { key: "mu", label: "평균", initial: "0", when: ["law", "정규"] },
+    { key: "sd", label: "표준편차", initial: "1", when: ["law", "정규"] },
+    { key: "rate", label: "율 모수", initial: "1", when: ["law", "지수"] },
+    {
+      key: "distribution",
+      label: "표 · 행마다 x, 확률",
+      initial: "[0,1/2;1,1/2]",
+      matrix: true,
+      when: ["law", "확률표"],
+    },
+    {
+      key: "joint",
+      label: "결합표 · 행마다 x, y, 확률",
+      initial: "[0,0,1/2;1,1,1/2]",
+      matrix: true,
+      when: ["law", "결합표"],
+    },
+    {
+      key: "density",
+      label: "확률밀도 f(x)",
+      initial: "2x",
+      when: ["law", "밀도"],
+    },
+    {
+      key: "lo",
+      label: "구간 하한",
+      initial: "0",
+      endpoint: true,
+      when: ["law", "밀도"],
+    },
+    {
+      key: "hi",
+      label: "구간 상한",
+      initial: "1",
+      endpoint: true,
+      when: ["law", "밀도"],
+    },
+  ],
   distribution: [
     {
       key: "family",
