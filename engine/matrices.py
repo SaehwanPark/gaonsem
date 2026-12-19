@@ -128,3 +128,64 @@ def basis_report(matrix, guards):
         )
       )
   return result("공간별 기저", rows, proof)
+
+
+def eigen_report(a, guards, complex_mode=False):
+  require_matrix(a, 6)
+  if a.rows != a.cols or a.free_symbols:
+    raise Unsupported("기호에 값을 지정한 정방행렬을 입력하세요.")
+  z = s.Symbol("t")
+  polynomial = s.factor(a.charpoly(z).as_expr())
+  rows = [row(latex(polynomial), "특성다항식", guards, values(("p", polynomial)))]
+  proof = ["각 고유벡터 v에 대해 Av − λv의 잔차를 정확식으로 비교합니다."]
+  orthogonal = all(v.is_real for v in a) and a == a.T
+  vectors = []
+  diagonal = []
+  pairs = a.eigenvects()
+  if sum(m for _, m, _ in pairs) != a.cols:
+    return result(
+      "대각화 미확인", rows + [row("", "일부 고유값 미확인", status="unresolved")], proof
+    )
+  for eigenvalue, multiplicity, basis in pairs:
+    if orthogonal:
+      basis = s.GramSchmidt(basis, orthonormal=True)
+    v = s.Matrix.hstack(*basis)
+    residual = (a * v - eigenvalue * v).applyfunc(s.simplify)
+    if residual != s.zeros(*v.shape):
+      return result(
+        "대각화 미확인",
+        rows + [row(latex(residual), "잔차 미확인", status="unresolved")],
+        proof,
+      )
+    label = f"대수적 중복도 {multiplicity} · 기하적 중복도 {len(basis)} · 잔차 0"
+    if not complex_mode and eigenvalue.is_real is not True:
+      rows.append(row(latex(eigenvalue), label + " · 복소수에서만 제공", guards))
+      continue
+    rows.append(
+      row(
+        r"\lambda=" + latex(eigenvalue) + r",\quad V=" + latex(v),
+        label,
+        guards,
+        values((r"\lambda", eigenvalue), ("V", v)),
+      )
+    )
+    vectors.extend(basis)
+    diagonal.extend([eigenvalue] * len(basis))
+  field = "복소수" if complex_mode else "실수"
+  if len(vectors) != a.rows:
+    return result(
+      field + " 대각화 불가", rows, proof + ["선택한 범위에서 독립인 고유벡터 수가 부족합니다."]
+    )
+  p = s.Matrix.hstack(*vectors)
+  d = s.diag(*diagonal)
+  if (a * p - p * d).applyfunc(s.simplify) != s.zeros(*a.shape) or p.rank() != a.rows:
+    raise Unsupported("AP=PD 또는 독립성 검산 미확인")
+  proof.append("AP=PD · 변환행렬의 열이 선형독립입니다.")
+  if orthogonal:
+    if (p.T * p).applyfunc(s.simplify) != s.eye(a.rows):
+      raise Unsupported("직교성 미확인")
+    proof.append("실대칭행렬 · PᵀP=I 확인")
+  rows.append(
+    row("P=" + latex(p) + r",\quad D=" + latex(d), "대각화", guards, values(("P", p), ("D", d)))
+  )
+  return result(field + " 대각화 가능", rows, proof)

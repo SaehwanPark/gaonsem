@@ -20,7 +20,7 @@ from .core import (
 )
 from .integrals import definite, multiple, primitive
 from .limits import limits
-from .matrices import basis_report, matrix_report
+from .matrices import basis_report, eigen_report, matrix_report
 from .numeric import numeric
 from .optimization import optimize
 from .plot import graph
@@ -137,6 +137,8 @@ def calculate(data):
     return matrix_report(f, guards)
   if op == "basis":
     return basis_report(f, guards)
+  if op == "eigen":
+    return eigen_report(f, guards)
   if op == "integrate":
     return primitive(f, variables[0], guards)
   if op == "multiple":

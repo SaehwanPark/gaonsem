@@ -28,3 +28,16 @@ def test_bases_span_and_are_independent():
     assert a * null == s.zeros(a.rows, null.cols)
     assert columns == a[:, pivots] and columns.rank() == rows.rank() == a.rank()
     assert a.col_join(rows).rank() == a.rank()
+
+
+def test_eigen_multiplicities_and_orthogonal_diagonalization():
+  from engine.matrices import eigen_report
+
+  rotation = s.Matrix([[0, -1], [1, 0]])
+  assert eigen_report(rotation, [])["title"] == "실수 대각화 불가"
+  assert eigen_report(rotation, [], True)["title"] == "복소수 대각화 가능"
+  jordan = eigen_report(s.Matrix([[1, 1], [0, 1]]), [])
+  assert "대수적 중복도 2 · 기하적 중복도 1" in jordan["rows"][1]["label"]
+  symmetric = eigen_report(s.Matrix([[2, 1], [1, 2]]), [])
+  assert [r["values"][0]["source"] for r in symmetric["rows"][1:3]] == ["1", "3"]
+  assert "PᵀP=I" in "".join(symmetric["proof"])

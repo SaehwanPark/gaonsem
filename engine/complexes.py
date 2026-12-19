@@ -64,6 +64,10 @@ def complex_calculation(data):
   f = f.xreplace(mapping)
   if f.has(s.nan, s.zoo, s.oo):
     return result("정의되지 않음", [row("", "특이점", status="undefined")], proof)
+  if op == "eigen":
+    from .matrices import eigen_report
+
+    return eigen_report(f, guards, True)
   if op != "complex":
     if op not in ("exact", "simplify", "factor", "expand", "substitute"):
       raise Unsupported("실수 전용 연산입니다.")

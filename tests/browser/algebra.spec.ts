@@ -61,3 +61,14 @@ test("열과 행 방향, 빈 영공간 기저", async ({ page }) => {
   await run(c);
   await expect(c.locator(".answer").first()).toContainText("빈 기저");
 });
+
+test("회전행렬의 실수와 복소수 대각화 판정", async ({ page }) => {
+  const c = page.locator("article");
+  await c.locator(".source").fill("[0,-1;1,0]");
+  await command(c, "eigen");
+  await run(c);
+  await expect(c.locator("h3")).toHaveText("실수 대각화 불가");
+  await c.getByLabel("수 체계").selectOption("complex");
+  await run(c);
+  await expect(c.locator("h3")).toHaveText("복소수 대각화 가능");
+});
