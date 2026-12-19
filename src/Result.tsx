@@ -1,3 +1,4 @@
+import { SeriesChart } from "./SeriesChart";
 import { Copy, CheckCircle2, GitBranch } from "lucide-react";
 import { type Selection, precision } from "./export";
 import { Plot } from "./Graph";
@@ -204,6 +205,7 @@ export function ResultView({
           )}
         </div>
       ))}
+      {result.chart && <SeriesChart key={snap.id} chart={result.chart} />}
       {result.graph && (
         <>
           {preview && (

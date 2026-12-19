@@ -24,7 +24,7 @@ class DifferentialReader(Reader):
     return self.read(left) - self.read(right)
 
 
-def boundary(node, reader):
+def boundary(node):
   from .limits import endpoint
 
   lhs, rhs = node["args"]
@@ -48,7 +48,7 @@ def solve_ode(data):
     raise Unsupported("수치 계수의 1·2차 방정식을 입력하세요.")
   if reader.guards or data["assume"] or data["inherited"]:
     raise Unsupported("추가 정의역 조건이 필요한 방정식은 구간 검증이 필요합니다.")
-  conditions = [boundary(node, reader) for node in data["boundary"]]
+  conditions = [boundary(node) for node in data["boundary"]]
   general = s.dsolve(equation, y)
   if not isinstance(general, s.Equality) or general.lhs != y:
     return result("명시해 미확인", [row("", "암시적 해 또는 여러 가지", status="unresolved")])
