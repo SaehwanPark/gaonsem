@@ -25,6 +25,7 @@ from .demand import statics
 from .dft import spectrum
 from .distributions import distribution
 from .fourier import fourier
+from .heat import heat
 from .inference import hypothesis
 from .integrals import definite, multiple, primitive
 from .ivp import ivp
@@ -210,6 +211,8 @@ def calculate(data):
     return spectrum(f, guards, data.get("sample"), data["options"])
   if op == "control":
     return control(f, guards, data["options"], transfer_axis)
+  if op == "heat":
+    return heat(f, guards, data["options"])
   if op == "integrate":
     return primitive(f, variables[0], guards)
   if op == "multiple":

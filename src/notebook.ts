@@ -101,7 +101,7 @@ export class Notebook {
   }
   edit(c: Cell, patch: Partial<Cell>, run = false) {
     const { doc } = this.state;
-    if (Object.keys(patch).every((k) => k === "visual")) {
+    if (Object.keys(patch).every((k) => k === "visual" || k === "heatFrame")) {
       this.replace({
         ...doc,
         cells: doc.cells.map((x) => (x.id === c.id ? { ...x, ...patch } : x)),

@@ -137,3 +137,32 @@ test("보드 선도와 공진점의 선 분리", async ({ page }) => {
   await expect(c.locator("h3")).toContainText("허수축");
   await expect(c.locator(".series").nth(1).locator("polyline")).toHaveCount(2);
 });
+test("열지도 시간과 안정성 한계", async ({ page }) => {
+  const c = page.locator("article");
+  await command(c, "heat");
+  await c.locator(".source").fill("sin(πx)");
+  await c.locator(".execute .primary").click();
+  await c.getByText("취소", { exact: true }).click();
+  await expect(c.locator(".feedback")).toContainText("중단됨");
+  await run(c);
+  await expect(c.locator(".thermal canvas")).toBeVisible();
+  await c.getByLabel("열지도 시간").press("Home");
+  await expect(c.locator(".thermal label")).toContainText("시간 t = 0");
+  await c.getByLabel("열지도 시간").fill("50");
+  await expect(c.locator(".thermal label")).toContainText("시간 t = 0.05");
+  await expect(c.locator(".stale")).toHaveCount(0);
+  const save = page.waitForEvent("download");
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  const path = await (await save).path();
+  await page.getByLabel("새 문서").click();
+  await page.locator("header input[type=file]").setInputFiles(path);
+  await expect(c.getByLabel("열지도 시간")).toHaveValue("50");
+  await page.getByRole("button", { name: "내보내기", exact: true }).click();
+  await expect(page.getByRole("dialog").locator("textarea")).toHaveValue(
+    /열지도 선택 시각 · t = 0[.]05/,
+  );
+  await page.keyboard.press("Escape");
+  await c.getByLabel("시간 간격 Δt").fill("0.001");
+  await c.locator(".execute .primary").click();
+  await expect(c.locator(".feedback")).toContainText("불안정");
+});

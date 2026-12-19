@@ -47,6 +47,15 @@ const optimize: Field[] = [
   },
 ];
 const fields: Record<string, Field[]> = {
+  heat: [
+    { key: "length", label: "막대 길이", initial: "1" },
+    { key: "diffusivity", label: "확산계수", initial: "1" },
+    { key: "left", label: "왼쪽 온도", initial: "0" },
+    { key: "right", label: "오른쪽 온도", initial: "0" },
+    { key: "duration", label: "종료 시간", initial: "0.1" },
+    { key: "dx", label: "공간 간격 Δx", initial: "0.02" },
+    { key: "dt", label: "시간 간격 Δt", initial: "0.0001" },
+  ],
   control: [
     {
       key: "representation",

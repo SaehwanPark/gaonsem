@@ -218,3 +218,45 @@ def test_proper_control_hidden_mode_and_frequency_break():
     "가려진 내부 모드" in hidden["rows"][2]["label"]
     and "우반평면" in hidden["rows"][2]["label"]
   )
+
+
+def test_explicit_heat_grid_stability_and_refinement():
+  import pytest
+
+  from engine.core import Unsupported
+  from engine.heat import heat
+
+  x = s.symbols("x", real=True)
+  opts = {
+    k: num(v)
+    for k, v in (
+      ("length", 1),
+      ("diffusivity", 1),
+      ("duration", "0.1"),
+      ("left", 0),
+      ("right", 0),
+      ("dx", "0.02"),
+      ("dt", "0.0001"),
+    )
+  }
+  sine = s.sin(s.pi * x)
+
+  def error(options):
+    r = heat(sine, [], options)
+    assert len(r["heat"]["times"]) == 101
+    import math
+
+    return max(
+      abs(u - math.exp(-(math.pi**2) / 10) * math.sin(math.pi * x))
+      for x, u in zip(r["heat"]["positions"], r["heat"]["values"][-1], strict=True)
+    )
+
+  with pytest.raises(Unsupported, match="100만"):
+    heat(sine, [], dict(opts, dx=num("0.01"), dt=num("0.000002")))
+  fine = error(opts)
+  coarse = error(dict(opts, dx=num("0.04"), dt=num("0.0004")))
+  assert fine < 0.001 and fine < coarse
+  with pytest.raises(Unsupported, match="불안정"):
+    heat(sine, [], dict(opts, dt=num("0.001")))
+  r = heat(s.Integer(5), [], dict(opts, left=num(5), right=num(5)))
+  assert all(v == 5 for rec in r["heat"]["values"] for v in rec)
