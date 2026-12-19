@@ -11,6 +11,8 @@ class Unsupported(ValueError):
 
 class MathPrinter(LatexPrinter):
   def _print(self, expr, **kwargs):
+    if expr is s.I:
+      return r"\mathrm{i}"
     if expr is s.E:
       return r"\mathrm{e}"
     return super()._print(expr, **kwargs)
@@ -37,6 +39,8 @@ def symbol(name):
 
 def source(x):
   """Round-trip syntax is deliberately smaller than the display language."""
+  if x is s.I:
+    return r"\mathrm{i}"
   if x is s.pi:
     return r"\pi"
   if x is s.E:
@@ -174,7 +178,8 @@ PRINCIPAL = {"asin": "[−π/2, π/2]", "acos": "[0, π]", "atan": "(−π/2, π
 
 
 class Reader:
-  def __init__(self, table=None):
+  def __init__(self, table=None, complex_mode=False):
+    self.complex_mode = complex_mode
     self.guards = []
     self.notes = []
     self.table = table or {}
@@ -187,8 +192,10 @@ class Reader:
     op = e["op"]
     v = e["value"]
     if op == "sym":
-      return self.table.get(v, symbol(v))
+      return self.table.get(v, s.Symbol(v, complex=True) if self.complex_mode else symbol(v))
     if op == "const":
+      if v == "i" and self.complex_mode:
+        return s.I
       if v == "pi":
         return s.pi
       if v == "e":
@@ -206,12 +213,12 @@ class Reader:
     if op == "integer":
       return s.Contains(a, s.Integers)
     if op == "ln":
-      self.guard(s.Gt(a, 0))
-    if op == "sqrt":
+      self.guard(s.Ne(a, 0) if self.complex_mode else s.Gt(a, 0))
+    if op == "sqrt" and not self.complex_mode:
       self.guard(s.Ge(a, 0))
     if op in PRINCIPAL:
       self.notes.append(op + " 주값 범위 " + PRINCIPAL[op] + " · 라디안")
-    if op in ("asin", "acos"):
+    if op in ("asin", "acos") and not self.complex_mode:
       self.guard(s.Ge(a, -1))
       self.guard(s.Le(a, 1))
     if op == "tan":
@@ -236,6 +243,12 @@ class Reader:
     if op == "/":
       self.guard(s.Ne(b, 0))
       return a / b
+    if op == "^" and self.complex_mode:
+      if b.is_negative:
+        self.guard(s.Ne(a, 0))
+      if b.is_Rational and max(abs(b.p), b.q) > 1000000:
+        raise Unsupported("지수를 줄이세요.")
+      return a**b
     if op == "^":
       if b.is_integer and not b.is_number:
         return a**b

@@ -14,6 +14,7 @@ import {
 export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.15.0";
 export const commands = {
   exact: "정확히 계산",
+  complex: "복소수 분석",
   simplify: "단순화",
   expand: "전개",
   factor: "인수분해",
@@ -103,6 +104,7 @@ const ref = z.strictObject({ cell: id, result: id, branch: id, value: id });
 const slider = z.strictObject({ min: str, max: str, step: str, current: str });
 const settings = z.strictObject({
   op: z.enum(Object.keys(commands) as [Op, ...Op[]]),
+  system: z.enum(["real", "complex"]).default("real"),
   vars: z.array(str),
   options: z.record(str, str).default({}),
   assume: str,
@@ -165,6 +167,7 @@ export function cell(
     source,
     settings: {
       op: "exact",
+      system: "real",
       vars: [],
       options: {},
       assume: "",
@@ -394,6 +397,7 @@ export function follow(
   approx = false,
 ) {
   const c = cell(value.source, {
+    system: parent.settings.system,
     op,
     original:
       op === "plot" && parent.settings.op === "simplify" ? parent.source : "",
@@ -419,7 +423,11 @@ export function follow(
     };
   return c;
 }
-function splitList(s: string, field: string) {
+function imaginary(e: Expr): Expr {
+  if (e.op === "sym" && e.value === "i") return { ...e, op: "const" };
+  return { ...e, args: e.args.map(imaginary) };
+}
+function splitList(s: string, field: string, complex = false) {
   const list: Expr[] = [];
   if (!s.trim()) return list;
   let offset = 0,
@@ -432,7 +440,8 @@ function splitList(s: string, field: string) {
       (!brackets && s[i - 1] !== "\\" && ",;\n".includes(s[i]))
     ) {
       try {
-        list.push(...items(parse(s.slice(offset, i), field)));
+        const expr = parse(s.slice(offset, i), field);
+        list.push(...items(complex ? imaginary(expr) : expr));
       } catch (e) {
         if (e instanceof Diagnostic)
           throw new Diagnostic(
@@ -449,7 +458,7 @@ function splitList(s: string, field: string) {
   return list;
 }
 export function expressions(c: Cell) {
-  const es = splitList(c.source, "source");
+  const es = splitList(c.source, "source", c.settings.system === "complex");
   if (!es.length) throw new Diagnostic("수식을 입력하세요.");
   return es;
 }
@@ -563,6 +572,25 @@ export function prepare(c: Cell) {
   const bad = (msg: string, field = "vars"): never => {
     throw new Diagnostic(msg, 0, 1, field);
   };
+  if (s.system === "complex") {
+    if (
+      ![
+        "complex",
+        "exact",
+        "simplify",
+        "factor",
+        "expand",
+        "substitute",
+        "solve",
+      ].includes(s.op)
+    )
+      bad("이 연산은 실수 범위에서 지원합니다.", "system");
+    if (s.assume.trim())
+      bad(
+        "복소수 모드에서는 가정을 비우세요. 대소 비교는 실수 전용입니다.",
+        "assume",
+      );
+  } else if (s.op === "complex") bad("복소수 범위를 선택하세요.", "system");
   if (s.op === "solve") {
     if (!es.every((e) => e.op === "="))
       bad("방정식마다 등호를 넣으세요.", "source");
@@ -601,7 +629,9 @@ export function prepare(c: Cell) {
   )
     bad("가정이 충돌합니다. 범위를 확인하세요.", "assume");
   const bindings =
-    s.op === "substitute" ? splitList(s.bindings, "bindings") : [];
+    s.op === "substitute"
+      ? splitList(s.bindings, "bindings", s.system === "complex")
+      : [];
   if (
     s.op === "substitute" &&
     (!bindings.length ||
@@ -640,6 +670,7 @@ export function prepare(c: Cell) {
         Object.entries(s.table).filter(([k]) => all.includes(k)),
       ),
     ),
+    system: s.system,
     op: s.op,
     options: optionValues(s.op, s.options),
     vars,

@@ -23,10 +23,12 @@ type Actions = {
   follow: (r: Row, v: Value, op: Op, approx?: boolean) => void;
 };
 function Next({
+  complex,
   v,
   r,
   follow,
 }: {
+  complex: boolean;
   v: Value;
   r: Row;
   follow: Actions["follow"];
@@ -37,15 +39,19 @@ function Next({
   } catch {
     return null;
   }
-  const ops: Op[] = v.source.startsWith("[")
+  const ops: Op[] = complex
     ? count
       ? ["substitute"]
-      : []
-    : count > 0
-      ? count === 1
-        ? ["substitute", "plot", "diff"]
-        : ["substitute", "diff"]
-      : ["numeric"];
+      : ["complex"]
+    : v.source.startsWith("[")
+      ? count
+        ? ["substitute"]
+        : []
+      : count > 0
+        ? count === 1
+          ? ["substitute", "plot", "diff"]
+          : ["substitute", "diff"]
+        : ["numeric"];
   return (
     <div className="line next">
       {r.values.length > 1 && (
@@ -133,7 +139,13 @@ export function ResultView({
           {!stale && (
             <div className="actions">
               {r.values.map((v) => (
-                <Next key={v.id} v={v} r={r} follow={follow} />
+                <Next
+                  complex={c.settings.system === "complex"}
+                  key={v.id}
+                  v={v}
+                  r={r}
+                  follow={follow}
+                />
               ))}
               {r.approximate && (
                 <button

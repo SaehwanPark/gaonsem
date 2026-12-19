@@ -56,6 +56,7 @@ export function markdown(
   const f = original(c);
   const meta = [
     commands[c.settings.op],
+    c.settings.system === "complex" ? "복소수 · i는 허수단위" : "",
     optionSummary(c.settings.op, c.settings.options),
     c.settings.vars.join(", "),
     c.settings.op === "substitute" ? c.settings.bindings : "",

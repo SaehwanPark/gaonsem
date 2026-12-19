@@ -48,6 +48,14 @@ const fields: Record<string, Field[]> = {
       when: ["method", "수치"],
     },
   ],
+  complex: [
+    {
+      key: "form",
+      label: "표현",
+      initial: "직교형",
+      choices: ["직교형", "극형식"],
+    },
+  ],
   sum: [
     { key: "start", label: "시작 정수", initial: "1" },
     { key: "stop", label: "끝 정수 또는 ∞", initial: "∞", endpoint: true },
