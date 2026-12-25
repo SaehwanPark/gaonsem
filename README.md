@@ -39,7 +39,7 @@ pnpm run dev
 | --- | --- |
 | 식의 변환과 평가 | `/exact`, `/evaluate`, `/transform`, `/verify`, `/simplify`, `/factor`, `/expand`, `/substitute`, `/numeric` |
 | 방정식과 해집합 | `/solve`, `/inequality`, `/reduce`, `/root`, `/complex` |
-| 미적분과 급수 | `/diff`, `/limit`, `/integrate`, `/definite`, `/multiple`, `/taylor`, `/sum` |
+| 미적분과 급수 | `/diff`, `/implicit`, `/limit`, `/integrate`, `/definite`, `/multiple`, `/taylor`, `/sum` |
 | 선형대수 | `/matrix`, `/basis`, `/eigen`, `/decompose`, `/svd` |
 | 미분과 최적화 | `/gradient`, `/differential`, `/jacobian`, `/hessian`, `/minimize`, `/maximize`, `/statics` |
 | 미분방정식과 동학 | `/ode`, `/ivp`, `/phase`, `/recurrence`, `/bellman` |

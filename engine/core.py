@@ -73,6 +73,17 @@ class MathPrinter(LatexPrinter):
       return r"\ln\det\left(" + self._print(expr.args[0].arg) + r"\right)"
     return super()._print_log(expr)
 
+  def _print_loggamma(self, expr):
+    return r"\ln\Gamma\left(" + self._print(expr.args[0]) + r"\right)"
+
+  def _print_polygamma(self, expr):
+    order, arg = expr.args
+    if order == 0:
+      return r"\psi\left(" + self._print(arg) + r"\right)"
+    if order == 1:
+      return r"\psi_{1}\left(" + self._print(arg) + r"\right)"
+    return super()._print_polygamma(expr)
+
 
 def latex(value):
   return MathPrinter(
@@ -252,6 +263,14 @@ def source(x):
     if expo.is_Rational and expo.q == 2:
       return "sqrt(" + source(base) + ")^(" + str(expo.p) + ")"
     return "(" + source(base) + ")^(" + source(expo) + ")"
+  if isinstance(x, s.polygamma) and len(x.args) == 2:
+    order, arg = x.args
+    if order == 0:
+      return "digamma(" + source(arg) + ")"
+    if order == 1:
+      return "trigamma(" + source(arg) + ")"
+  if isinstance(x, s.beta):
+    return "beta(" + source(x.args[0]) + "," + source(x.args[1]) + ")"
   for name, fn in UNARY.items():
     if x.func == fn:
       return name + "(" + source(x.args[0]) + ")"
@@ -350,6 +369,13 @@ UNARY = {
   "sinh": s.sinh,
   "cosh": s.cosh,
   "tanh": s.tanh,
+  "gamma": s.gamma,
+  "loggamma": s.loggamma,
+  "digamma": s.digamma,
+  "trigamma": lambda z: s.polygamma(1, z),
+  "erf": s.erf,
+  "erfc": s.erfc,
+  "lambertw": s.LambertW,
 }
 PRINCIPAL = {"asin": "[−π/2, π/2]", "acos": "[0, π]", "atan": "(−π/2, π/2)"}
 
@@ -486,6 +512,22 @@ class Reader:
       self.guard(s.Le(a, 1))
     if op == "tan":
       self.guard(s.Ne(s.cos(a), 0))
+    if op == "loggamma" and not self.complex_mode:
+      self.guard(s.Gt(a, 0))
+    if op in ("gamma", "digamma", "trigamma") and not self.complex_mode:
+      self.guard(s.Gt(a, 0), "assumption")
+      self.notes.append(
+        "실수 감마·폴리감마 함수는 양수 영역(또는 비양의 정수 제외)에서 정의됩니다."
+      )
+    if op == "lambertw" and not self.complex_mode:
+      self.guard(s.Ge(a, -1 / s.E))
+      self.notes.append("실수 주가지 Lambert W₀(x)는 x ≥ −1/e에서 정의됩니다.")
+    if op == "beta":
+      b = args[1]
+      if not self.complex_mode:
+        self.guard(s.Gt(a, 0))
+        self.guard(s.Gt(b, 0))
+      return s.beta(a, b)
     if op in UNARY:
       return UNARY[op](a)
     if op == "tr":
