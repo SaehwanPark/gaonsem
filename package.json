@@ -3,10 +3,11 @@
   "version": "0.50.0",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.30.1",
   "scripts": {
     "assets": "node scripts/assets.mjs",
-    "dev": "npm run assets && vite",
-    "build": "npm run assets && tsc --noEmit && vite build",
+    "dev": "pnpm run assets && vite",
+    "build": "pnpm run assets && tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run tests/unit",
     "e2e": "playwright test",

@@ -11,21 +11,22 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-          cache: npm
+          cache: pnpm
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: '3.13'
       - run: uv sync --locked
       - run: uv run ruff format --check engine tests && uv run ruff check engine tests
       - run: uv run pytest
-      - run: npm ci
-      - run: npm run lint && npm test
-      - run: npm run build
-      - run: npx playwright install --with-deps chromium --only-shell
-      - run: npm run e2e
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run lint && pnpm test
+      - run: pnpm run build
+      - run: pnpm exec playwright install --with-deps chromium --only-shell
+      - run: pnpm run e2e
       - name: 브라우저 검사 실패 기록
         if: failure()
         run: find test-results -name error-context.md -exec head -100 {} \;

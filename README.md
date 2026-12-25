@@ -6,14 +6,14 @@
 
 ## 실행
 
-Node.js 24 이상과 npm을 사용합니다.
+Node.js 24 이상과 pnpm을 사용합니다.
 
 ```sh
-npm ci
-npm run dev
+pnpm install --frozen-lockfile
+pnpm run dev
 ```
 
-출력된 로컬 주소를 엽니다. 첫 준비 때 jsDelivr에서 Pyodide용 SymPy와 mpmath 휠을 받아 잠금 파일의 SHA-256과 대조합니다. 이후 계산은 로컬 워커에서 실행합니다. 정적 호스팅용으로는 `npm run build` 후 `dist/` 전체를 HTTP로 제공하세요. `npm run preview`로 빌드 결과를 볼 수 있습니다.
+출력된 로컬 주소를 엽니다. 첫 준비 때 jsDelivr에서 Pyodide용 SymPy와 mpmath 휠을 받아 잠금 파일의 SHA-256과 대조합니다. 이후 계산은 로컬 워커에서 실행합니다. 정적 호스팅용으로는 `pnpm run build` 후 `dist/` 전체를 HTTP로 제공하세요. `pnpm run preview`로 빌드 결과를 볼 수 있습니다.
 
 - **예제 모음**에서 과목별 문서를 열거나 계산 셀을 추가합니다. 빈 문서에서는 **모든 예제**를 누르거나 직접 수식을 입력합니다. 연산 버튼에서 한국어나 `/solve`로 검색하고 Shift+Enter로 실행합니다. 연립식은 한 줄에 하나씩 적습니다.
 - **가정**에는 `x>0, a!=0, n∈ℤ`처럼 쉼표로 구분해 적습니다. 대입은 `a=3, b=1`처럼 한 번에 적용합니다. 그래프의 관측점은 한 줄에 한 점씩 두 열로 붙여 넣습니다. 여러 열을 담은 CSV나 탭 구분 자료는 `/data`에서 미리 보고 분석에 쓸 열을 고릅니다.
@@ -77,14 +77,14 @@ uv sync --locked
 uv run ruff format --check engine tests
 uv run ruff check engine tests
 uv run pytest
-npm run lint
-npm test
-npm run build
-npx playwright install chromium --only-shell
-npm run e2e
+pnpm run lint
+pnpm test
+pnpm run build
+pnpm exec playwright install chromium --only-shell
+pnpm run e2e
 ```
 
-예제 입력이나 계산기가 바뀌어 저장 결과를 갱신할 때는 `UPDATE_LESSONS=1 npx vitest run scripts/lessons.test.ts`를 실행하세요. 네 문서를 실제 엔진으로 다시 생성합니다. [예제 검사](tests/browser/lessons.spec.ts)는 입력 수정 후 재계산과 파일 복원, 내보내기를 확인합니다.
+예제 입력이나 계산기가 바뀌어 저장 결과를 갱신할 때는 `UPDATE_LESSONS=1 pnpm exec vitest run scripts/lessons.test.ts`를 실행하세요. 네 문서를 실제 엔진으로 다시 생성합니다. [예제 검사](tests/browser/lessons.spec.ts)는 입력 수정 후 재계산과 파일 복원, 내보내기를 확인합니다.
 
 ## 한 식에서 계산을 이어 가기
 
