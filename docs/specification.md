@@ -169,3 +169,9 @@ $\lambda>0$이면 헤시안이 양의 정부호이므로 $(X^TX+\lambda I_n)w=X^
 - `/define`에 `f(x; \theta)`를 등호 없이 선언한 뒤 `\sum_{i=1}^{n} \ln(f(x_i; \theta))`를 `\theta`로 미분하면 합 기호와 정의역 $f(x_i,\theta)>0$을 유지한 채 $\sum_{i=1}^{n} \frac{\partial_\theta f(x_i,\theta)}{f(x_i,\theta)}$를 얻습니다.
 - `\sum_{i=1}^{3} x_i`를 `/evaluate`로 평가하면 `x_1+x_2+x_3`이 되며, `\sum_{i=1}^{n}(i+a)`에 `a=i`를 대입하면 바인딩 변수를 `i_1`로 바꿔 변수 포획을 피합니다.
 - `\operatorname{Hold}(2+3)`은 `/exact`에서 보류됨으로 유지하고 `/evaluate`에서 `5`로 평가됩니다. 미평가 적분은 엔진 미평가로 구분됩니다.
+
+### 목적별 변환과 동치 검증
+
+- `ax^2+bx^2+cx+d`를 `/transform`의 `정리(collect)`로 `x` 기준 정리하면 `(a+b)x^2+cx+d`를 얻습니다.
+- `(x^2-1)/(x-1)`을 `약분(cancel)`하면 `x+1`과 함께 원래 정의역 $x\ne1$을 유지합니다.
+- `/verify`에서 $\sqrt{x^2}=x$는 실수 전체에서 비동치(반례 확인), $x\ge0$ 가정 아래에서는 동치로 판정합니다. 미정의 함수 비교 `f(x)=g(x)`는 `판정 불가`로 남깁니다.

@@ -52,6 +52,7 @@ from .series import summation, taylor
 from .solve import Solver
 from .statistics import describe
 from .sweep import sweep
+from .transform import transform, verify_equivalence
 
 
 def expression(answer, guards, proof, title="정확한 값", label=""):
@@ -166,6 +167,14 @@ def calculate(data, progress=None):
     index = s.Symbol(key, integer=True)
     reader.table = {**ctx.table, key: index}
     variables = [index]
+  if op == "verify":
+    lhs = reader.read(data["es"][0]["args"][0])
+    rhs = reader.read(data["es"][0]["args"][1])
+    guards = list(reader.guards)
+    checks = checked(guards, {})
+    if isinstance(checks, dict):
+      return checks
+    return verify_equivalence(lhs, rhs, checks[0], list(reader.notes))
   if op == "solve":
     equations = [reader.read(e["args"][0]) - reader.read(e["args"][1]) for e in data["es"]]
   else:
@@ -227,6 +236,8 @@ def calculate(data, progress=None):
           "id": "difference",
         }
     return solved
+  if op == "transform":
+    return transform(data["es"][0], reader, guards, data["options"], proof)
   if op not in ("diff", "plot", "substitute", "evaluate"):
     f = substitute(f, bindings)
     if not has_inert(f):

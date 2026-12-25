@@ -47,6 +47,58 @@ const optimize: Field[] = [
   },
 ];
 const fields: Record<string, Field[]> = {
+  transform: [
+    {
+      key: "method",
+      label: "변환 방식",
+      initial: "정리(collect)",
+      choices: [
+        "정리(collect)",
+        "계수 추출(coeff)",
+        "통분(together)",
+        "약분(cancel)",
+        "부분분수(apart)",
+        "분자(numer)",
+        "분모(denom)",
+        "대수 전개(expand)",
+        "인수분해(factor)",
+        "삼각 정리(trigsimp)",
+        "삼각 전개(expand_trig)",
+        "로그 결합(logcombine)",
+        "로그 전개(expand_log)",
+        "지수→삼각",
+        "삼각→지수",
+        "가정 정리(refine)",
+        "부분식 치환(replace)",
+      ],
+    },
+    {
+      key: "target",
+      label: "대상 변수·부분식 (선택)",
+      initial: "",
+      optional: true,
+    },
+    {
+      key: "power",
+      label: "계수 차수",
+      initial: "1",
+      when: ["method", "계수 추출(coeff)"],
+    },
+    {
+      key: "replacement",
+      label: "치환할 새 식",
+      initial: "",
+      optional: true,
+      when: ["method", "부분식 치환(replace)"],
+    },
+    {
+      key: "path",
+      label: "부분식 경로 (예: 0.1, 비우면 전체)",
+      initial: "",
+      raw: true,
+      optional: true,
+    },
+  ],
   surface: [
     {
       key: "bounds",

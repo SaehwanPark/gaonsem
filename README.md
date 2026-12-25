@@ -37,7 +37,7 @@ pnpm run dev
 
 | 주제 | 명령 예시 |
 | --- | --- |
-| 식의 변환과 평가 | `/exact`, `/evaluate`, `/simplify`, `/factor`, `/expand`, `/substitute`, `/numeric` |
+| 식의 변환과 평가 | `/exact`, `/evaluate`, `/transform`, `/verify`, `/simplify`, `/factor`, `/expand`, `/substitute`, `/numeric` |
 | 방정식과 해집합 | `/solve`, `/inequality`, `/root`, `/complex` |
 | 미적분과 급수 | `/diff`, `/limit`, `/integrate`, `/definite`, `/multiple`, `/taylor`, `/sum` |
 | 선형대수 | `/matrix`, `/basis`, `/eigen`, `/decompose`, `/svd` |

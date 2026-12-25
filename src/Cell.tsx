@@ -1,4 +1,5 @@
 import { DataPreview } from "./DataPreview";
+import { SubexprPicker } from "./SubexprPicker";
 import { parameters } from "./options";
 import { optimizing } from "./model";
 import { Symbols } from "./Symbols";
@@ -747,6 +748,23 @@ export function NotebookCell({
               />
             </label>
           )}
+          {s.op === "transform" &&
+            (() => {
+              try {
+                const parsed = expressions(c, doc)[0];
+                return (
+                  <SubexprPicker
+                    expr={parsed}
+                    selected={s.options.path ?? ""}
+                    onSelect={(path) =>
+                      change({ options: { ...s.options, path } })
+                    }
+                  />
+                );
+              } catch {
+                return null;
+              }
+            })()}
           {s.op === "plot" && (
             <PlotControls
               s={s}
