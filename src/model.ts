@@ -13,7 +13,7 @@ import {
   isCondition,
   display,
 } from "./parser";
-export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.54.0";
+export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.55.0";
 export const commands = {
   exact: "정확히 계산",
   evaluate: "식 평가·전개",
@@ -53,6 +53,7 @@ export const commands = {
   factor: "인수분해",
   substitute: "대입",
   diff: "미분",
+  implicit: "음함수 미분",
   integrate: "부정적분",
   definite: "정적분",
   multiple: "반복 적분",
@@ -848,6 +849,7 @@ export function prepare(c: Cell, doc?: Doc) {
     throw new Diagnostic("변수를 중복 선택할 수 없습니다.", 0, 1, "vars");
   const required = [
     "diff",
+    "implicit",
     "contour",
     "surface",
     "sweep",
@@ -927,6 +929,11 @@ export function prepare(c: Cell, doc?: Doc) {
   } else if (s.op === "verify") {
     if (es.length !== 1 || es[0].op !== "=")
       bad("비교할 두 식을 좌변 = 우변 형식으로 입력하세요.", "source");
+  } else if (s.op === "implicit") {
+    if (es.length !== 1 || (isCondition(es[0]) && es[0].op !== "="))
+      bad("등식 F(x,y)=0 또는 식 F(x,y) 하나를 입력하세요.", "source");
+    if (vars.length !== 2)
+      bad("독립변수와 종속변수 두 개를 순서대로 선택하세요.");
   } else if (s.op === "solve") {
     if (!es.every((e) => e.op === "="))
       bad("방정식마다 등호를 넣으세요.", "source");

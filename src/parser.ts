@@ -103,8 +103,21 @@ const inertOps = [
   "piecewise",
   "Subs",
 ];
-const funcs = ["sqrt", ...trig, "ln", "log", "exp", "abs"];
+const specialUnary = [
+  "gamma",
+  "loggamma",
+  "digamma",
+  "trigamma",
+  "erf",
+  "erfc",
+  "lambertw",
+];
+const funcs = ["sqrt", ...trig, "ln", "log", "exp", "abs", ...specialUnary];
 for (const f of funcs) aliases.set("\\" + f, f);
+aliases.set("\\Gamma", "gamma");
+aliases.set("\\operatorname{erf}", "erf");
+aliases.set("\\operatorname{erfc}", "erfc");
+aliases.set("\\operatorname{beta}", "beta");
 aliases.set("\\infty", "∞");
 aliases.set("\\det", "det");
 const tokenRe =
@@ -121,6 +134,7 @@ export function reservedFunction(name: string) {
       "frac",
       "in",
       "pi",
+      "beta",
       "sum",
       "prod",
       "int",
@@ -152,7 +166,7 @@ function tokenize(s: string, declared?: ReadonlySet<string>) {
       !inertOps.includes(name) &&
       !matrixOps.includes(name) &&
       !greek.includes(name) &&
-      !["frac", "in", "sum", "prod", "int", "infty"].includes(name) &&
+      !["frac", "in", "beta", "sum", "prod", "int", "infty"].includes(name) &&
       (raw.startsWith("\\operatorname{") ||
         /^\s*(?:\\left\s*)?\(/.test(s.slice(m.index + raw.length)))
     ) {
@@ -361,6 +375,22 @@ function read(
       }
       fail("적분 변수를 dx처럼 입력하세요.");
     }
+    if (t === "beta" && tokens[i + 1]?.text === "(") {
+      take();
+      const args = commaArgs("(", ")", false);
+      if (args.length !== 2) fail("beta(a, b)는 인수 2개가 필요합니다.");
+      return node("beta", args, start, tokens[i - 1].end);
+    }
+    if (t === "psi" && tokens[i + 1]?.text === "(") {
+      take();
+      const arg = group("(", ")", "psi(x)처럼 인수를 하나 넣으세요.");
+      return node("digamma", [arg], start, arg.end);
+    }
+    if (t === "gamma" && tokens[i + 1]?.text === "(") {
+      take();
+      const arg = group("(", ")", "gamma(x)처럼 인수를 하나 넣으세요.");
+      return node("gamma", [arg], start, arg.end);
+    }
     if (matrixOps.includes(t)) {
       take();
       const args = commaArgs("(", ")", false);
@@ -446,7 +476,7 @@ function read(
       const b = argument("분모와 닫는 중괄호가 필요합니다.");
       return node("/", [a, b], start, b.end);
     }
-    if (funcs.includes(t)) {
+    if (funcs.includes(t) && t !== "gamma") {
       take();
       const arg =
         t === "sqrt" && peek() !== "("
@@ -542,6 +572,7 @@ function read(
         symbol(t) ||
         declared?.has(t) ||
         funcs.includes(t) ||
+        t === "beta" ||
         inertOps.includes(t) ||
         matrixOps.includes(t) ||
         ["(", "frac", "[", "\\sum", "\\prod", "\\int"].includes(t) ||
@@ -784,6 +815,21 @@ export function tex(e: Expr, parent = 0): string {
       return tex(a) + "\\in\\mathbb{Z}";
     case "and":
       return e.args.map((x) => tex(x)).join(",\\;");
+    case "gamma":
+      return "\\Gamma\\left(" + tex(a) + "\\right)";
+    case "loggamma":
+      return "\\ln\\Gamma\\left(" + tex(a) + "\\right)";
+    case "digamma":
+      return "\\psi\\left(" + tex(a) + "\\right)";
+    case "trigamma":
+      return "\\psi_1\\left(" + tex(a) + "\\right)";
+    case "beta":
+      return "\\operatorname{B}\\left(" + tex(a) + "," + tex(b) + "\\right)";
+    case "erf":
+    case "erfc":
+      return "\\operatorname{" + op + "}\\left(" + tex(a) + "\\right)";
+    case "lambertw":
+      return "W\\left(" + tex(a) + "\\right)";
     default:
       if (funcs.includes(op))
         return functionTex(op) + "\\left(" + tex(a) + "\\right)";

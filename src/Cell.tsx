@@ -134,6 +134,7 @@ export function NotebookCell({
       : [];
   const hasVars = [
     "diff",
+    "implicit",
     "sweep",
     "contour",
     "surface",

@@ -183,6 +183,35 @@ def calculate(data, progress=None):
     if isinstance(checks, dict):
       return checks
     return verify_equivalence(lhs, rhs, checks[0], list(reader.notes))
+  if op == "implicit":
+    # Implicit differentiation of F(x, y) = 0 with respect to independent var x (dependent var y).
+    if len(variables) != 2:
+      raise Unsupported("음함수 미분은 독립변수 x와 종속변수 y 두 개를 순서대로 선택하세요.")
+    x_var, y_var = variables
+    eq = data["es"][0]
+    f_expr = (
+      reader.read(eq["args"][0]) - reader.read(eq["args"][1])
+      if eq["op"] == "="
+      else reader.read(eq)
+    )
+    df_dx = s.diff(f_expr, x_var)
+    df_dy = s.diff(f_expr, y_var)
+    if df_dy == 0:
+      return result(
+        "음함수 미분 불가",
+        [row("", "∂F/∂y가 항등적으로 0입니다.", reader.guards, status="undefined")],
+        ["종속변수의 편도함수가 0이 아닌 곳에서만 dy/dx를 정의할 수 있습니다."],
+      )
+    dydx = s.simplify(-df_dx / df_dy)
+    guards = [*reader.guards, ("domain", s.Ne(df_dy, 0))]
+    checks = checked(guards, {})
+    if isinstance(checks, dict):
+      return checks
+    proof = [
+      *reader.notes,
+      "음함수 정리: ∂F/∂y ≠ 0일 때 dy/dx = −(∂F/∂x)/(∂F/∂y).",
+    ]
+    return expression(dydx, checks[0], proof, "음함수 도함수", label=f"d{y_var}/d{x_var}")
   if op == "solve":
     equations = [reader.read(e["args"][0]) - reader.read(e["args"][1]) for e in data["es"]]
   else:
