@@ -7,10 +7,14 @@ from .calculus import Context, calculus, derivative_guards
 from .complexes import complex_calculation
 from .control import control
 from .core import (
+  Held,
   Reader,
   Unsupported,
   assumptions,
   checked,
+  has_held,
+  has_inert,
+  has_unresolved_derivative,
   inline,
   invalid,
   latex,
@@ -50,10 +54,37 @@ from .statistics import describe
 from .sweep import sweep
 
 
-def expression(answer, guards, proof, title="정확한 값"):
+def expression(answer, guards, proof, title="정확한 값", label=""):
   if invalid(answer):
     return result("정의되지 않음", [row("", "실수 정의역 밖입니다.", status="undefined")])
-  return result(title, [row(latex(answer), "", guards, values(("", answer)))], proof)
+  if not label:
+    if has_held(answer):
+      label = "보류됨"
+    elif has_inert(answer):
+      label = "기호 식"
+  return result(title, [row(latex(answer), label, guards, values(("", answer)))], proof)
+
+
+def evaluate_expr(f, guards, proof):
+  had_held = has_held(f)
+  # First unwrap explicit Hold nodes, then evaluate remaining inert expressions.
+  evaluated = f.replace(lambda e: isinstance(e, (Held, s.UnevaluatedExpr)), lambda e: e.args[0])
+  evaluated = evaluated.doit()
+  if invalid(evaluated):
+    return result("정의되지 않음", [row("", "실수 정의역 밖입니다.", status="undefined")])
+  if had_held:
+    proof.append("사용자가 보류한 식(Hold)을 평가했습니다.")
+  still_inert = has_inert(evaluated)
+  if still_inert:
+    title = (
+      "일부 평가됨 · 미평가 잔존" if had_held or evaluated != f else "평가 미확인 · 미평가"
+    )
+    label = "미평가 기호 식"
+    proof.append("기호 범위나 미정의 함수 등으로 인해 일부 연산이 미평가 상태로 남아 있습니다.")
+  else:
+    title = "평가 완료"
+    label = "평가됨"
+  return expression(evaluated, guards, proof, title, label=label)
 
 
 def differentiate(f, x, order, guards, proof):
@@ -66,8 +97,12 @@ def differentiate(f, x, order, guards, proof):
     return result(
       "도함수", rows, ["0에서 원함수 값은 0이지만 좌우 미분계수는 −1과 1로 다릅니다."]
     )
+  if has_held(f):
+    df = s.Derivative(f, (x, order), evaluate=False)
+    proof.append("보류된(Hold) 식은 미분 연산을 보류 상태로 유지합니다.")
+    return expression(df, guards, proof, "보류된 도함수", label="보류됨")
   df = s.diff(f, x, order)
-  if df.has(s.sign, s.DiracDelta, s.Derivative):
+  if df.has(s.sign, s.DiracDelta) or has_unresolved_derivative(df):
     return result(
       "미분 판정 보류",
       [row(latex(df), "미분 불능점 미확인", guards, status="unresolved")],
@@ -75,6 +110,8 @@ def differentiate(f, x, order, guards, proof):
     )
   guards = derivative_guards(df, [x], guards, proof)
   proof.append(inline(x) + " 이외의 독립 기호를 상수로 두고 " + str(order) + "회 미분했습니다.")
+  if df.has(s.Sum, s.Product):
+    proof.append("유한·기호 범위의 합·곱 기호를 유지한 채 각 항에 미분을 적용했습니다.")
   return expression(df, guards, proof, "도함수")
 
 
@@ -144,7 +181,16 @@ def calculate(data, progress=None):
       if key.T in ctx.symmetric and value != value.T:
         raise Unsupported("대칭 가정에 맞는 행렬을 대입하세요.")
     bindings[key] = value
-  if op in ("exact", "factor", "simplify", "expand", "numeric", "solve", "substitute"):
+  if op in (
+    "exact",
+    "evaluate",
+    "factor",
+    "simplify",
+    "expand",
+    "numeric",
+    "solve",
+    "substitute",
+  ):
     if op == "solve" and set(variables).intersection(ctx.given):
       raise Unsupported("미지수의 지정값을 비우세요.")
     if set(bindings).intersection(ctx.given):
@@ -181,8 +227,12 @@ def calculate(data, progress=None):
           "id": "difference",
         }
     return solved
-  if op not in ("diff", "plot", "substitute"):
-    f = substitute(f, bindings).doit()
+  if op not in ("diff", "plot", "substitute", "evaluate"):
+    f = substitute(f, bindings)
+    if not has_inert(f):
+      f = f.doit()
+  if op == "evaluate":
+    return evaluate_expr(substitute(f, bindings), guards, proof)
   if op == "matrix":
     return matrix_report(f, guards)
   if op == "basis":
@@ -261,8 +311,15 @@ def calculate(data, progress=None):
       "numeric",
     )
   if op == "substitute":
-    f = substitute(f, bindings).doit()
+    had_inert = has_inert(f)
+    f = substitute(f, bindings)
+    if not had_inert:
+      f = f.doit()
     proof.append("우변을 대입 전 환경에서 읽고 동시에 대입했습니다.")
+    if had_inert:
+      proof.append(
+        "바인딩된 변수의 이름 충돌과 변수 포획을 방지하며 미평가 구조를 유지했습니다."
+      )
     answer = expression(f, guards, proof, "대입 결과")
     if data.get("related"):
       more = Reader()
@@ -275,7 +332,7 @@ def calculate(data, progress=None):
         return validations
       answer["rows"][0]["details"] = values(*details)
     return answer
-  if guards:
+  if guards and not has_inert(f):
     f = s.refine(f, assumptions(guards))
     for _, test in guards:
       if isinstance(test, s.GreaterThan) and test.rhs == 0 and op != "diff":
