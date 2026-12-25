@@ -149,6 +149,7 @@ export function NotebookCell({
     "plot",
     "jacobian",
     "gradient",
+    "differential",
     "hessian",
     "minimize",
     "maximize",

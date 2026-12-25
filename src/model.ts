@@ -13,7 +13,7 @@ import {
   isCondition,
   display,
 } from "./parser";
-export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.52.0";
+export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.53.0";
 export const commands = {
   exact: "정확히 계산",
   evaluate: "식 평가·전개",
@@ -61,6 +61,7 @@ export const commands = {
   statics: "비교정태·탄력성",
   limit: "극한",
   gradient: "그래디언트",
+  differential: "전미분",
   jacobian: "야코비안",
   hessian: "헤시안",
   solve: "방정식 풀기",
@@ -859,6 +860,7 @@ export function prepare(c: Cell, doc?: Doc) {
     "solve",
     "plot",
     "gradient",
+    "differential",
     "jacobian",
     "hessian",
     "minimize",

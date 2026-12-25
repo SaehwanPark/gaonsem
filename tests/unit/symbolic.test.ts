@@ -28,7 +28,7 @@ describe("P0-1 composable and inert symbolic expressions", () => {
   });
 
   it("supports abstract undefined functions with semicolon args and preserves unknown-call errors", () => {
-    expect(() => parse("det(A)")).toThrow(Diagnostic);
+    expect(() => parse("foo(A)")).toThrow(Diagnostic);
 
     const def = cell("f(x; \\theta)", { op: "define" });
     const use = cell(String.raw`\sum_{i=1}^{n} \ln(f(x_i; \theta))`, {

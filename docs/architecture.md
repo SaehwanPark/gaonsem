@@ -187,3 +187,9 @@
 
 - **목적별 변환 (`/transform`)** `collect`, `coeff`, `together`, `cancel`, `apart`, `numer`, `denom`, `expand`, `factor`, `trigsimp`, `expand_trig`, `logcombine`, `expand_log`, `지수→삼각`, `삼각→지수`, `refine`, AST 경로(`0.1` 등) 기반 부분식 치환·변환을 제공한다. 로그 변환은 `force=False`로 양수 가정이 확인된 경우에만 결합·전개하며, 모든 변환은 원식의 정의역 제한을 유지한다.
 - **동치 검증 (`/verify`)** 두 식의 차이를 가정과 정의역 조건 아래 기호 변형으로 증명하고, 실패 시 정확 유리수 표본에서만 반례를 탐색한다. 증명 실패를 비동치로 오인하지 않고 `동치`·`비동치`·`판정 불가`(`unresolved`)로 구분한다.
+
+### 추상 행렬·벡터 미적분 (0.53.0)
+
+- **추상 행렬 연산** `tr`, `det`, `logdet`, `inv`(`A^{-1}`), `diag`, `hadamard`(`\odot`), `eye`를 파싱·차원 검사·`source()`/`latex()` 왕복까지 지원한다. 정방행렬이 아니거나 성분별 곱의 크기가 맞지 않으면 실행 전에 거부한다.
+- **행렬 가정** 기존 `대칭` 외에 `가역`(`invertible`), `양의 정부호`(`pd`), `양의 준정부호`(`psd`), `full rank`(`fullColRank`)를 선택 필드로 추가해 기존 저장 문서와 호환된다.
+- **전미분과 연쇄법칙** `/differential` 명령으로 $d\log\det A = \operatorname{tr}(A^{-1}dA)$, $d(A^{-1}) = -A^{-1}(dA)A^{-1}$ 같은 기호 전미분을 계산하며, 역방향 기울기와 헤시안에서 `logdet`, `det`, `inv`, `tr`, `hadamard` 연쇄법칙과 최소제곱의 full column rank 유일해 조건을 함께 보고한다.

@@ -69,6 +69,50 @@ export function Symbols({
                   />
                   대칭
                 </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={!!d.invertible}
+                    onChange={(e) => update({ invertible: e.target.checked })}
+                  />
+                  가역
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={!!d.pd}
+                    onChange={(e) =>
+                      update({
+                        pd: e.target.checked,
+                        ...(e.target.checked
+                          ? { symmetric: true, invertible: true, psd: true }
+                          : {}),
+                      })
+                    }
+                  />
+                  양의 정부호
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={!!d.psd}
+                    onChange={(e) =>
+                      update({
+                        psd: e.target.checked,
+                        ...(e.target.checked ? { symmetric: true } : {}),
+                      })
+                    }
+                  />
+                  양의 준정부호
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={!!d.fullColRank}
+                    onChange={(e) => update({ fullColRank: e.target.checked })}
+                  />
+                  full rank
+                </label>
               </>
             )}
             <input

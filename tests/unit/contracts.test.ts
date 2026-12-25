@@ -228,7 +228,7 @@ test("가정의 모순을 십진 반올림 없이 검사한다", () => {
 });
 
 describe("함수 이름과 곱셈", () => {
-  test.each(["sec", "csc", "det", "unknown", "\\det", "\\operatorname{det}"])(
+  test.each(["sec", "csc", "cot", "unknown", "\\cot", "\\operatorname{cot}"])(
     "%s 위치에서 중단",
     (name) => {
       expect(() =>
