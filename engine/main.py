@@ -45,6 +45,7 @@ from .optimization import optimize
 from .phase import phase
 from .plot import graph
 from .recurrence import recurrence
+from .reduce import kkt_conditions, reduce_condition
 from .regions import solve_region
 from .regression import regression
 from .roots import roots
@@ -156,6 +157,13 @@ def calculate(data, progress=None):
   if op == "inequality":
     tests = [reader.read(e) for e in data["es"]]
     return solve_region(variables, tests, reader.guards)
+  if op == "reduce":
+    tests = [reader.read(e) for e in data["es"]]
+    return reduce_condition(tests, variables, reader.guards, data["options"])
+  if op == "kkt":
+    f = reader.read(data["es"][0])
+    tests = [reader.read(e) for e in data.get("tests", [])]
+    return kkt_conditions(f, variables, tests, reader.guards)
   if op == "sum":
     key = data["vars"][0]
     if (

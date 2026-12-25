@@ -13,7 +13,7 @@ import {
   isCondition,
   display,
 } from "./parser";
-export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.53.0";
+export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.54.0";
 export const commands = {
   exact: "정확히 계산",
   evaluate: "식 평가·전개",
@@ -65,6 +65,8 @@ export const commands = {
   jacobian: "야코비안",
   hessian: "헤시안",
   solve: "방정식 풀기",
+  reduce: "조건·매개변수 해석",
+  kkt: "KKT 조건",
   minimize: "최소화",
   maximize: "최대화",
   numeric: "근삿값",
@@ -753,7 +755,7 @@ export function symbols(c: Cell, es: Expr[], declared?: ReadonlySet<string>) {
   ]);
 }
 export function optimizing(op: Op) {
-  return op === "minimize" || op === "maximize";
+  return op === "minimize" || op === "maximize" || op === "kkt";
 }
 function constraints(s: Settings) {
   return optimizing(s.op) || s.op === "contour"
@@ -856,6 +858,8 @@ export function prepare(c: Cell, doc?: Doc) {
     "statics",
     "limit",
     "inequality",
+    "reduce",
+    "kkt",
     "root",
     "solve",
     "plot",
@@ -918,7 +922,7 @@ export function prepare(c: Cell, doc?: Doc) {
     if (vars.length !== 2) bad("두 축 변수를 차례로 선택하세요.");
     if (es.filter((e) => !isCondition(e)).length > 1)
       bad("높이 함수 하나와 경계 조건을 입력하세요.", "source");
-  } else if (s.op === "inequality") {
+  } else if (s.op === "inequality" || s.op === "reduce") {
     if (!es.every(isCondition)) bad("부등식이나 등식을 입력하세요.", "source");
   } else if (s.op === "verify") {
     if (es.length !== 1 || es[0].op !== "=")

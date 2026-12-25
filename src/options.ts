@@ -47,6 +47,14 @@ const optimize: Field[] = [
   },
 ];
 const fields: Record<string, Field[]> = {
+  reduce: [
+    {
+      key: "quantifier",
+      label: "한정사",
+      initial: "∃",
+      choices: ["∃", "∀"],
+    },
+  ],
   transform: [
     {
       key: "method",
