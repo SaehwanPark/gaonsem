@@ -144,6 +144,8 @@ export function NotebookCell({
     "statics",
     "limit",
     "inequality",
+    "reduce",
+    "kkt",
     "root",
     "solve",
     "plot",

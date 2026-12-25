@@ -180,3 +180,9 @@ $\lambda>0$이면 헤시안이 양의 정부호이므로 $(X^TX+\lambda I_n)w=X^
 
 - 실수 대칭 양의 정부호 행렬 `A`에 대해 `logdet(A)`의 `/differential`은 $\operatorname{tr}(A^{-1}dA)$, `/gradient`는 $A^{-1}$입니다. 가역 행렬의 `inv(A)` 전미분은 $-A^{-1}(dA)A^{-1}$입니다.
 - $X\in\mathbb R^{n\times p}$, $y\in\mathbb R^n$, $\beta\in\mathbb R^p$에서 $(y-X\beta)^T(y-X\beta)$의 그래디언트는 $2X^T(X\beta-y)$, 헤시안은 $2X^TX$이며 `X`에 `full rank`를 지정하면 유일한 최소해 조건을 안내합니다.
+
+### 조건 기반 풀이와 매개변수 해석
+
+- `/reduce`에서 `x^2+ax+b=0`의 `x`에 대해 `∃` 한정사를 제거하면 $a^2-4b\ge0$을 얻고, `ax^2+bx+c=0`은 $a=0$ 퇴화 분기 2건을 포함해 3분기를 도출합니다.
+- `x^2+ax+b>=0`의 `∀` 한정사를 제거하면 $a^2-4b\le0$을 얻습니다. 3차 이상은 `미해결`로 남깁니다.
+- `/kkt`는 정상성·쌍대 부호·상보여유 조건과 함께 전역성 미보장 안내를 표시합니다.
