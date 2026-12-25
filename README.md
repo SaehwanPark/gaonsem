@@ -4,6 +4,8 @@
 
 수식 편집기와 LaTeX 원문을 오가며 식을 입력합니다. 관측 자료와 모델을 비교한 표, 그래프와 설명을 한 문서에 저장할 수 있습니다. 계산 원문이나 자료를 외부 서버에 보내지 않습니다.
 
+**[신규 사용자 설명서(GitHub Pages)](https://saehwanpark.github.io/gaonsem/)**에서 기초 기능 시연, 고급 수학·공학·경제학 사례, 전체 57개 명령어 레퍼런스를 검증된 입출력과 함께 볼 수 있습니다.
+
 ## 실행
 
 Node.js 24 이상과 pnpm을 사용합니다.
@@ -85,6 +87,8 @@ pnpm run e2e
 ```
 
 예제 입력이나 계산기가 바뀌어 저장 결과를 갱신할 때는 `UPDATE_LESSONS=1 pnpm exec vitest run scripts/lessons.test.ts`를 실행하세요. 네 문서를 실제 엔진으로 다시 생성합니다. [예제 검사](tests/browser/lessons.spec.ts)는 입력 수정 후 재계산과 파일 복원, 내보내기를 확인합니다.
+
+GitHub Pages 설명서를 재생성·빌드할 때는 `UPDATE_MANUAL=1 pnpm exec vitest run site/verify.test.ts` 후 `node site/build.mjs`를 실행하세요. `docs-dist/`에 정적 사이트가 생성됩니다.
 
 ## 한 식에서 계산을 이어 가기
 
