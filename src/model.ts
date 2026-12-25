@@ -13,10 +13,12 @@ import {
   isCondition,
   display,
 } from "./parser";
-export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.51.0";
+export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.52.0";
 export const commands = {
   exact: "정확히 계산",
   evaluate: "식 평가·전개",
+  transform: "목적별 변환",
+  verify: "동치 검증",
   contour: "등고선·영역",
   surface: "함수 곡면·단면",
   sweep: "매개변수 반복 표",
@@ -916,6 +918,9 @@ export function prepare(c: Cell, doc?: Doc) {
       bad("높이 함수 하나와 경계 조건을 입력하세요.", "source");
   } else if (s.op === "inequality") {
     if (!es.every(isCondition)) bad("부등식이나 등식을 입력하세요.", "source");
+  } else if (s.op === "verify") {
+    if (es.length !== 1 || es[0].op !== "=")
+      bad("비교할 두 식을 좌변 = 우변 형식으로 입력하세요.", "source");
   } else if (s.op === "solve") {
     if (!es.every((e) => e.op === "="))
       bad("방정식마다 등호를 넣으세요.", "source");

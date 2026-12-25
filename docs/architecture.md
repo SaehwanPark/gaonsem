@@ -182,3 +182,8 @@
 - **첨자·미평가 연산** `x_i`, `x_{k}` 같은 기호 첨자와 `\sum_{i=1}^{n}`, `\prod_{i=1}^{n}`, `\int`, `\operatorname{Int}`, `\operatorname{Diff}`, `\operatorname{Limit}`, `\operatorname{Subs}`, `\operatorname{Hold}`, `\operatorname{piecewise}`를 수식 트리와 `source()`/`latex()` 사이에서 왕복한다. 합·곱 내부에서 바인딩된 인덱스와 일치하는 첨자(`x_i`)는 `IndexedBase`로 읽어 상한이 정수일 때 성분별로 전개한다.
 - **미정의 기호 함수** `/define` 셀에서 등호 없이 `f(x, t)` 또는 `f(x; \theta)`로 선언하면 구체 함수 전개 대신 미정의 기호 함수로 유지한다. 기존 미지원 다문자 호출 진단(`det(A)` 등)은 유지한다. `loadDocument`와 `follow()`는 `uses`에 기록된 선언 이름을 전달해 재사용·복원 시 함수 호출이 암묵적 곱셈으로 바뀌지 않게 한다.
 - **변수 범위와 보류** `capture_free_subs`는 `Sum`·`Product`·`Integral`·`Limit`의 바인딩 변수를 이름 기준으로 검사해 충돌 시 알파 치환한다. 사용자가 의도적으로 보류한 `Hold`와 엔진이 평가하지 못한 미평가 식을 라벨과 제목에서 구분하며 `/evaluate` 명령으로 명시적으로 평가한다.
+
+### 목적별 변환·부분식 조작·동치 검증 (0.52.0)
+
+- **목적별 변환 (`/transform`)** `collect`, `coeff`, `together`, `cancel`, `apart`, `numer`, `denom`, `expand`, `factor`, `trigsimp`, `expand_trig`, `logcombine`, `expand_log`, `지수→삼각`, `삼각→지수`, `refine`, AST 경로(`0.1` 등) 기반 부분식 치환·변환을 제공한다. 로그 변환은 `force=False`로 양수 가정이 확인된 경우에만 결합·전개하며, 모든 변환은 원식의 정의역 제한을 유지한다.
+- **동치 검증 (`/verify`)** 두 식의 차이를 가정과 정의역 조건 아래 기호 변형으로 증명하고, 실패 시 정확 유리수 표본에서만 반례를 탐색한다. 증명 실패를 비동치로 오인하지 않고 `동치`·`비동치`·`판정 불가`(`unresolved`)로 구분한다.
