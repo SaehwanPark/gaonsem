@@ -1,5 +1,6 @@
 import { section, resetCamera } from "./mesh";
 import { optionSummary } from "./options";
+import { exportCode, type TargetLang } from "./codegen";
 import { useRef, useState } from "react";
 import { Check, Copy, Download } from "lucide-react";
 import {
@@ -315,20 +316,59 @@ export function markdown(
     );
   return out.join("\n\n");
 }
-export function exportDoc(doc: Doc) {
-  return [
-    "# " + doc.name,
-    ...doc.cells.map((c, i) =>
-      c.kind === "text"
-        ? c.source
-        : "## " +
-          String(i + 1).padStart(2, "0") +
-          " · " +
-          commands[c.settings.op] +
-          "\n\n" +
-          markdown(c),
-    ),
-  ].join("\n\n");
+export type ExportOptions = {
+  includeSteps?: boolean;
+  includeAssumptions?: boolean;
+  includeProof?: boolean;
+};
+export function exportDoc(doc: Doc, opts: ExportOptions = {}) {
+  const includeSteps = opts.includeSteps ?? true;
+  const includeAssumptions = opts.includeAssumptions ?? true;
+  const includeProof = opts.includeProof ?? true;
+  const assumptions: string[] = [];
+  if (includeAssumptions) {
+    for (const c of doc.cells) {
+      if (c.kind !== "math") continue;
+      if (c.settings.assume.trim())
+        assumptions.push(`- ${c.label ? c.label + ": " : ""}${c.settings.assume.trim()}`);
+      for (const [k, d] of Object.entries(c.settings.table)) {
+        const flags = [
+          d.symmetric ? "대칭" : "",
+          d.pd ? "양의 정부호" : "",
+          d.psd ? "양의 준정부호" : "",
+          d.invertible ? "가역" : "",
+          d.fullColRank ? "full rank" : "",
+        ].filter(Boolean);
+        if (d.kind !== "scalar" || flags.length)
+          assumptions.push(
+            `- $${display(k).trim()}$: ${d.kind === "scalar" ? "스칼라" : `${d.rows}×${d.cols}`}${flags.length ? ` (${flags.join(", ")})` : ""}`,
+          );
+      }
+    }
+  }
+  const sections = ["# " + doc.name];
+  if (assumptions.length)
+    sections.push("## 가정 및 기호 선언\n\n" + [...new Set(assumptions)].join("\n"));
+  for (const [i, c] of doc.cells.entries()) {
+    if (c.kind === "text") {
+      sections.push(c.source);
+      continue;
+    }
+    const heading =
+      "## " +
+      String(i + 1).padStart(2, "0") +
+      " · " +
+      (c.label?.trim() ? c.label.trim() + " (" + commands[c.settings.op] + ")" : commands[c.settings.op]);
+    if (!includeSteps) {
+      const rows = c.snapshot && !c.snapshot.stale ? c.snapshot.result.rows : [];
+      const finals = rows.map((r) => (formula(r) ? "$$\n" + formula(r) + "\n$$" : "")).filter(Boolean);
+      sections.push([heading, ...finals].join("\n\n"));
+      continue;
+    }
+    const body = markdown(c, c.snapshot?.result.rows ?? [], includeProof);
+    sections.push(heading + "\n\n" + body);
+  }
+  return sections.join("\n\n");
 }
 export type Selection = { c: Cell; r?: Row };
 export function CopyDialog({
@@ -437,18 +477,93 @@ export function CopyDialog({
   );
 }
 export function ExportDialog({ doc, close }: { doc: Doc; close: () => void }) {
+  const [tab, setTab] = useState<"md" | TargetLang>("md");
+  const [includeSteps, setIncludeSteps] = useState(true);
+  const [includeAssumptions, setIncludeAssumptions] = useState(true);
+  const [includeProof, setIncludeProof] = useState(true);
+  const mdText = exportDoc(doc, {
+    includeSteps,
+    includeAssumptions,
+    includeProof,
+  });
+  const codeResult = tab === "md" ? null : exportCode(doc, tab);
+  const text = tab === "md" ? mdText : (codeResult?.code ?? "");
+  const ext =
+    tab === "md"
+      ? ".md"
+      : tab === "python"
+        ? ".py"
+        : tab === "r"
+          ? ".R"
+          : ".jl";
+  const mime = tab === "md" ? "text/markdown" : "text/plain";
+  const label =
+    tab === "md"
+      ? "Markdown 다운로드"
+      : `${tab.toUpperCase()} 코드 다운로드`;
   return (
     <Modal title="문서 내보내기" close={close}>
-      <textarea className="preview" readOnly value={exportDoc(doc)} />
+      <div className="tabs">
+        {(
+          [
+            ["md", "Markdown"],
+            ["python", "Python"],
+            ["r", "R"],
+            ["julia", "Julia"],
+          ] as const
+        ).map(([key, name]) => (
+          <button
+            type="button"
+            key={key}
+            aria-pressed={tab === key}
+            onClick={() => setTab(key)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {tab === "md" && (
+        <div className="line">
+          <label>
+            <input
+              type="checkbox"
+              checked={includeSteps}
+              onChange={(e) => setIncludeSteps(e.target.checked)}
+            />
+            중간 식 포함
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={includeAssumptions}
+              onChange={(e) => setIncludeAssumptions(e.target.checked)}
+            />
+            가정 요약 포함
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={includeProof}
+              onChange={(e) => setIncludeProof(e.target.checked)}
+            />
+            검산 근거 포함
+          </label>
+        </div>
+      )}
+      {codeResult && codeResult.warnings.length > 0 && (
+        <small role="status">
+          수동 구현이 필요한 항목 {codeResult.warnings.length}건이 주석으로
+          표시되었습니다.
+        </small>
+      )}
+      <textarea className="preview" readOnly value={text} />
       <button
         type="button"
         className="primary"
-        onClick={() =>
-          download(doc.name + ".md", exportDoc(doc), "text/markdown")
-        }
+        onClick={() => download(doc.name + ext, text, mime)}
       >
         <Download />
-        Markdown 다운로드
+        {label}
       </button>
     </Modal>
   );
