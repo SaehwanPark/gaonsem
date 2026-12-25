@@ -203,3 +203,8 @@
 
 - **특수함수** `gamma`, `loggamma`, `digamma`(`psi`), `trigamma`, `beta`, `erf`, `erfc`, `lambertw`를 파싱·`source()`/`latex()` 왕복·미분·적분·수치평가에 연결한다. `loggamma`와 `beta`는 양수 영역 조건을, `lambertw`는 실수 주가지 $x\ge-1/e$ 조건을 보존한다.
 - **음함수 미분 (`/implicit`)** $F(x,y)=0$에서 $\partial F/\partial y\ne0$ 조건을 포함해 $dy/dx=-(\partial F/\partial x)/(\partial F/\partial y)$를 계산한다.
+
+### 재현 가능한 유도와 코드 내보내기 (0.56.0)
+
+- **중간 결과 명명과 문서 내보내기** 셀에 선택적 `label` 필드를 추가해 기존 형식 3 문서와 호환된다. `exportDoc`은 가정·기호 선언 요약, 중간 식, 검산 근거 포함 여부를 선택할 수 있으며 엔진이 제공하지 않은 증명 단계를 임의로 생성하지 않는다.
+- **수치 코드 내보내기 (`src/codegen.ts`)** Python(NumPy/SciPy), R, Julia 코드를 생성하며 미평가 기호 연산(`sum`, `prod`, `int`, `diff_inert`, `limit`, `hold`, `subs`)이나 미정의 함수 호출(`invoke`)은 경고 목록과 주석(`# TODO: ...`)으로 명시한다.

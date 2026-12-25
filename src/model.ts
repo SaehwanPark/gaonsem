@@ -13,7 +13,7 @@ import {
   isCondition,
   display,
 } from "./parser";
-export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.55.0";
+export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.56.0";
 export const commands = {
   exact: "정확히 계산",
   evaluate: "식 평가·전개",
@@ -261,6 +261,7 @@ export type Camera = z.infer<typeof camera>;
 const cellSchema = z.strictObject({
   camera: camera.optional(),
   id,
+  label: z.string().max(120).optional(),
   rev: z.number().int().nonnegative(),
   kind: z.enum(["math", "text"]),
   source: str,
