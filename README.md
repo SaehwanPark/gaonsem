@@ -1,5 +1,19 @@
 # 가온셈 · Gaonsem
 
+[![CI](https://github.com/SaehwanPark/gaonsem/actions/workflows/check.yml/badge.svg)](https://github.com/SaehwanPark/gaonsem/actions/workflows/check.yml)
+[![설명서](https://img.shields.io/badge/Docs-GitHub%20Pages-3157d7?style=flat&logo=githubpages&logoColor=white)](https://saehwanpark.github.io/gaonsem/)
+![Version](https://img.shields.io/badge/version-0.57.0-192340?style=flat)
+
+![TypeScript](https://img.shields.io/badge/TypeScript-7.0-3178C6?style=flat&logo=typescript&logoColor=white)
+![React](https://img.shields.io/badge/React-19.3-61DAFB?style=flat&logo=react&logoColor=192340)
+![Vite](https://img.shields.io/badge/Vite-8.4-646CFF?style=flat&logo=vite&logoColor=white)
+![Pyodide](https://img.shields.io/badge/Pyodide-0.29.3-3776AB?style=flat&logo=python&logoColor=white)
+![SymPy](https://img.shields.io/badge/SymPy-1.13.3-3B5526?style=flat&logo=sympy&logoColor=white)
+![mpmath](https://img.shields.io/badge/mpmath-1.3.0-4B6B94?style=flat)
+![KaTeX](https://img.shields.io/badge/KaTeX-0.19.1-3298DC?style=flat&logo=latex&logoColor=white)
+![MathLive](https://img.shields.io/badge/MathLive-0.111.4-2C479B?style=flat)
+![Zod](https://img.shields.io/badge/Zod-4.6-3E67B1?style=flat&logo=zod&logoColor=white)
+
 가온셈은 브라우저에서 수식을 쓰고, 정확한 해와 그 해가 성립하는 조건을 확인하고, 결과를 그래프로 탐색하는 오픈소스 기호연산 프로젝트입니다. WolframAlpha, Mathematica, Maple에서 영감을 받았습니다.
 
 수식 편집기와 LaTeX 원문을 오가며 식을 입력합니다. 관측 자료와 모델을 비교한 표, 그래프와 설명을 한 문서에 저장할 수 있습니다. 계산 원문이나 자료를 외부 서버에 보내지 않습니다.
