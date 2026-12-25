@@ -159,6 +159,11 @@ def density_law(g, x, reader, guards, options):
     return diagnostic("밀도 적분이 1이 아님", total)
   proof = ["구간 " + inline(interval) + "에서 음이 아닌 밀도의 적분은 1입니다."]
   absolute = integrate(s.Abs(g))
+  if (
+    absolute.has(s.Integral)
+    and s.solve_univariate_inequality(g < 0, x, relational=False, domain=interval) is s.EmptySet
+  ):
+    absolute = integrate(g)
   if invalid(absolute):
     return diagnostic("절대 모멘트 발산", absolute)
   if absolute.has(s.Integral) or absolute.is_finite is not True:

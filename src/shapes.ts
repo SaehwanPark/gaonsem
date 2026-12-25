@@ -35,7 +35,28 @@ function infer(e: Expr, table: Table): Size {
   const [a, b] = args;
   switch (e.op) {
     case "num":
+    case "const":
+    case "invoke":
       return null;
+    case "hold":
+      return a;
+    case "sum":
+    case "prod":
+    case "int":
+    case "diff_inert":
+    case "limit":
+    case "subs":
+      return a;
+    case "piecewise": {
+      let shape: Size = null;
+      for (let k = 0; k < args.length; k += 2) {
+        const branch = args[k];
+        if (k > 0 && (branch?.[0] !== shape?.[0] || branch?.[1] !== shape?.[1]))
+          fail("조건부 식의 분기 차원이 일치해야 합니다.", e);
+        shape = branch;
+      }
+      return shape;
+    }
     case "sym": {
       const d = table[e.value];
       return !d || d.kind === "scalar" ? null : [d.rows, d.cols];
@@ -88,7 +109,7 @@ export function shapes(expressions: Expr[], table: Table) {
   const declarations = [];
   const sizes = new Map<string, string>();
   for (const [key, d] of Object.entries(table)) {
-    if (!/^[a-zA-Z]+(?:_\d+)?$/.test(key)) fail("기호 이름을 확인하세요.");
+    if (!/^[a-zA-Z]+(?:_[a-zA-Z0-9]+)?$/.test(key)) fail("기호 이름을 확인하세요.");
     if (d.kind === "vector" && d.cols !== "1")
       fail("벡터는 열벡터로 지정하세요.");
     if (d.kind === "matrix" && d.symmetric && d.rows !== d.cols)

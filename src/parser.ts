@@ -91,14 +91,26 @@ for (const name of trig) {
   aliases.set(functionTex(name), name);
   aliases.set(functionTex(name).slice(1), name);
 }
+const inertOps = [
+  "Sum",
+  "Prod",
+  "Int",
+  "Diff",
+  "Limit",
+  "Hold",
+  "piecewise",
+  "Subs",
+];
 const funcs = ["sqrt", ...trig, "ln", "log", "exp", "abs"];
 for (const f of funcs) aliases.set("\\" + f, f);
+aliases.set("\\infty", "∞");
 const tokenRe =
   /\\(?:begin|end)\{(?:p|b)?matrix\}|\\\\|\\mathrm\{[ei]\}|\\exponentialE|\\operatorname\{[a-zA-Z]+\}|[a-zA-Z]{2,}(?=\s*(?:\\left\s*)?\()|\s+|\\(?:left|right|,|;|!|quad| )|\\mathbb\{Z\}|\\[a-zA-Z]+|\\\||\d+(?:\.\d+)?|\.\d+|sqrt|sin|cos|exp|abs|log|ln|lambda|alpha|beta|gamma|theta|<=|>=|!=|\|\||./gsu;
 type Token = { text: string; start: number; end: number };
 export function reservedFunction(name: string) {
   return (
     funcs.includes(name) ||
+    inertOps.includes(name) ||
     greek.includes(name) ||
     aliases.has(name) ||
     [
@@ -106,6 +118,9 @@ export function reservedFunction(name: string) {
       "in",
       "pi",
       "det",
+      "sum",
+      "prod",
+      "int",
       "sec",
       "csc",
       "cot",
@@ -131,8 +146,9 @@ function tokenize(s: string, declared?: ReadonlySet<string>) {
       /^[a-zA-Z]{2,}$/.test(name) &&
       !declared?.has(name) &&
       !funcs.includes(name) &&
+      !inertOps.includes(name) &&
       !greek.includes(name) &&
-      !["frac", "in"].includes(name) &&
+      !["frac", "in", "sum", "prod", "int", "infty"].includes(name) &&
       (raw.startsWith("\\operatorname{") ||
         /^\s*(?:\\left\s*)?\(/.test(s.slice(m.index + raw.length)))
     ) {
@@ -208,6 +224,7 @@ function read(
 ) {
   const tokens = tokenize(source, declared);
   let i = 0;
+  let integralDepth = 0;
   const delimiters: string[] = [];
   const peek = () => tokens[i].text;
   const take = () => tokens[i++];
@@ -229,10 +246,26 @@ function read(
   }
   function index() {
     const brace = eat("{");
-    if (!/^\d+$/.test(peek())) fail("숫자 첨자가 필요합니다.");
-    const value = take().text;
-    if (brace) expect("}");
-    return value;
+    if (brace) {
+      if (!/^[a-zA-Z0-9]+$/.test(peek()) && !greek.includes(peek()))
+        fail("첨자를 입력하세요.");
+      const value = take().text;
+      expect("}");
+      return value;
+    }
+    if (!/^(?:\d+|[a-zA-Z])$/.test(peek())) fail("숫자 또는 문자 첨자가 필요합니다.");
+    return take().text;
+  }
+  function commaArgs(open = "(", close = ")", allowSemicolon = false) {
+    expect(open);
+    const args: Expr[] = [];
+    if (peek() !== close) {
+      do {
+        args.push(relation());
+      } while (eat(",") || (allowSemicolon && eat(";")));
+    }
+    expect(close);
+    return args;
   }
   // MathLive omits braces around single TeX tokens, including both digits of a fraction.
   function argument(message: string): Expr {
@@ -274,6 +307,98 @@ function read(
         t === "π" ? "pi" : t === "ⅈ" ? "i" : "e",
       );
     }
+    if (t === "∞") {
+      take();
+      return node("const", [], start, end, "inf");
+    }
+    if (t === "\\sum" || t === "\\prod") {
+      take();
+      const op = t === "\\sum" ? "sum" : "prod";
+      expect("_");
+      expect("{");
+      if (!symbol(peek())) fail("합·곱의 인덱스 기호가 필요합니다.");
+      const idxToken = take();
+      const idx = node("sym", [], idxToken.start, idxToken.end, idxToken.text);
+      expect("=");
+      const lo = sum();
+      expect("}");
+      expect("^");
+      const hi = argument("상한을 입력하세요.");
+      const body =
+        peek() === "(" || peek() === "{" ? primary() : product();
+      return node(op, [body, idx, lo, hi], start, body.end);
+    }
+    if (t === "\\int") {
+      take();
+      let lo: Expr | undefined;
+      let hi: Expr | undefined;
+      if (eat("_")) {
+        lo = argument("적분 하한을 입력하세요.");
+        expect("^");
+        hi = argument("적분 상한을 입력하세요.");
+      }
+      integralDepth++;
+      let body: Expr;
+      try {
+        body = sum();
+      } finally {
+        integralDepth--;
+      }
+      if (peek() === "d" && symbol(tokens[i + 1]?.text ?? "")) {
+        take();
+        const vt = take();
+        const v = node("sym", [], vt.start, vt.end, vt.text);
+        return node(
+          "int",
+          lo && hi ? [body, v, lo, hi] : [body, v],
+          start,
+          vt.end,
+        );
+      }
+      fail("적분 변수를 dx처럼 입력하세요.");
+    }
+    if (inertOps.includes(t)) {
+      take();
+      const args = commaArgs("(", ")", false);
+      const endPos = tokens[i - 1].end;
+      if (t === "Hold") {
+        if (args.length !== 1) fail("Hold(식)은 인수 1개가 필요합니다.");
+        return node("hold", args, start, endPos);
+      }
+      if (t === "Sum" || t === "Prod") {
+        if (args.length !== 4 || args[1].op !== "sym")
+          fail(t + "(식, 인덱스, 시작, 끝) 형식으로 입력하세요.");
+        return node(t === "Sum" ? "sum" : "prod", args, start, endPos);
+      }
+      if (t === "Int") {
+        if ((args.length !== 2 && args.length !== 4) || args[1].op !== "sym")
+          fail("Int(식, 변수) 또는 Int(식, 변수, 하한, 상한) 형식으로 입력하세요.");
+        return node("int", args, start, endPos);
+      }
+      if (t === "Diff") {
+        if ((args.length !== 2 && args.length !== 3) || args[1].op !== "sym")
+          fail("Diff(식, 변수, 차수) 형식으로 입력하세요.");
+        return node("diff_inert", args, start, endPos);
+      }
+      if (t === "Limit") {
+        if ((args.length !== 3 && args.length !== 4) || args[1].op !== "sym")
+          fail("Limit(식, 변수, 접근점) 형식으로 입력하세요.");
+        return node("limit", args, start, endPos);
+      }
+      if (t === "Subs") {
+        if (args.length !== 3 || args[1].op !== "sym")
+          fail("Subs(식, 변수, 값) 형식으로 입력하세요.");
+        return node("subs", args, start, endPos);
+      }
+      if (t === "piecewise") {
+        if (args.length < 2 || args.length % 2 === 0)
+          fail("piecewise(식1, 조건1, ..., 기본식) 형식으로 입력하세요.");
+        for (let k = 1; k < args.length - 1; k += 2)
+          if (!isCondition(args[k]) && args[k].op !== "and")
+            fail("piecewise 조건에는 등식 또는 부등식을 입력하세요.");
+        return node("piecewise", args, start, endPos);
+      }
+    }
     if (dynamics?.states.includes(t)) {
       take();
       let order = 0;
@@ -291,14 +416,7 @@ function read(
     }
     if (declared?.has(t) && tokens[i + 1]?.text === "(") {
       take();
-      take();
-      const args: Expr[] = [];
-      if (peek() !== ")") {
-        do {
-          args.push(sum());
-        } while (eat(","));
-      }
-      expect(")");
+      const args = commaArgs("(", ")", true);
       return node("invoke", args, start, tokens[i - 1].end, t);
     }
     if (symbol(t)) {
@@ -397,11 +515,19 @@ function read(
         openDivision = t === "/" && !["(", "{"].includes(peek());
         e = binary(t, e, unary());
       } else if (
+        integralDepth > 0 &&
+        t === "d" &&
+        symbol(tokens[i + 1]?.text ?? "") &&
+        !["(", "^", "_"].includes(tokens[i + 2]?.text ?? "")
+      ) {
+        return e;
+      } else if (
         constant(t) ||
         symbol(t) ||
         declared?.has(t) ||
         funcs.includes(t) ||
-        ["(", "frac", "["].includes(t) ||
+        inertOps.includes(t) ||
+        ["(", "frac", "[", "\\sum", "\\prod", "\\int"].includes(t) ||
         (["‖", "|"].includes(t) && !delimiters.includes(t))
       ) {
         if (openDivision)
@@ -416,24 +542,26 @@ function read(
       e = binary(take().text, e, product());
     return e;
   }
-  let a = sum();
-  const checks: Expr[] = [];
-  while (relations.includes(peek())) {
-    const op = take().text;
-    if (op === "in") {
-      if (!eat("ℤ") && !eat("Z")) fail("정수 집합 ℤ를 입력하세요.");
-      checks.push(node("integer", [a], a.start, tokens[i - 1].end));
-      break;
+  function relation(): Expr {
+    let a = sum();
+    const checks: Expr[] = [];
+    while (relations.includes(peek())) {
+      const op = take().text;
+      if (op === "in") {
+        if (!eat("ℤ") && !eat("Z")) fail("정수 집합 ℤ를 입력하세요.");
+        checks.push(node("integer", [a], a.start, tokens[i - 1].end));
+        break;
+      }
+      const b = sum();
+      checks.push(binary(op, a, b));
+      a = b;
     }
-    const b = sum();
-    checks.push(binary(op, a, b));
-    a = b;
-  }
-  if (peek()) fail("예상하지 못한 기호 " + peek() + "입니다.");
-  const result =
-    checks.length > 1
-      ? node("and", checks, 0, source.length)
+    return checks.length > 1
+      ? node("and", checks, checks[0].start, checks[checks.length - 1].end)
       : (checks[0] ?? a);
+  }
+  const result = relation();
+  if (peek()) fail("예상하지 못한 기호 " + peek() + "입니다.");
   function depth(e: Expr, n: number) {
     if (n > 64) fail("수식을 64단계 이하로 나누세요.", nAsToken(e));
     for (const child of e.args) depth(child, n + 1);
@@ -449,11 +577,28 @@ export function isCondition(e: Expr) {
 }
 export function names(es: Expr[]) {
   const set = new Set<string>();
-  function visit(e: Expr) {
-    if (e.op === "sym") set.add(e.value);
-    e.args.forEach(visit);
+  function visit(e: Expr, bound: Set<string>) {
+    if (e.op === "sym") {
+      if (!bound.has(e.value)) set.add(e.value);
+      return;
+    }
+    if (
+      (e.op === "sum" ||
+        e.op === "prod" ||
+        e.op === "int" ||
+        e.op === "limit" ||
+        e.op === "subs") &&
+      e.args[1]?.op === "sym"
+    ) {
+      const inner = new Set(bound);
+      inner.add(e.args[1].value);
+      visit(e.args[0], inner);
+      for (const extra of e.args.slice(2)) visit(extra, bound);
+      return;
+    }
+    for (const child of e.args) visit(child, bound);
   }
-  es.forEach(visit);
+  for (const e of es) visit(e, new Set());
   return [...set];
 }
 export function display(name: string) {
@@ -489,7 +634,72 @@ export function tex(e: Expr, parent = 0): string {
   switch (op) {
     case "const":
       if (value === "i") return "\\mathrm{i}";
+      if (value === "inf") return "\\infty ";
       return value === "pi" ? "\\pi " : "\\mathrm{e}";
+    case "hold":
+      return "\\operatorname{Hold}\\left(" + tex(a) + "\\right)";
+    case "sum":
+    case "prod":
+      return (
+        (op === "sum" ? "\\sum" : "\\prod") +
+        "_{" +
+        tex(b) +
+        "=" +
+        tex(e.args[2]) +
+        "}^{" +
+        tex(e.args[3]) +
+        "}" +
+        tex(a, 2)
+      );
+    case "int":
+      return (
+        "\\int" +
+        (e.args.length === 4
+          ? "_{" + tex(e.args[2]) + "}^{" + tex(e.args[3]) + "}"
+          : "") +
+        tex(a, 1) +
+        "\\,d" +
+        tex(b)
+      );
+    case "diff_inert": {
+      const n = e.args[2] ? tex(e.args[2]) : "";
+      const sup = n && n !== "1" ? "^{" + n + "}" : "";
+      return (
+        "\\frac{\\partial" +
+        sup +
+        "}{\\partial " +
+        tex(b) +
+        sup +
+        "}\\left(" +
+        tex(a) +
+        "\\right)"
+      );
+    }
+    case "limit":
+      return (
+        "\\lim_{" +
+        tex(b) +
+        "\\to " +
+        tex(e.args[2]) +
+        (e.args[3]?.op === "num" && Number(e.args[3].value) !== 0
+          ? Number(e.args[3].value) > 0
+            ? "^{+}"
+            : "^{-}"
+          : "") +
+        "}" +
+        tex(a, 2)
+      );
+    case "subs":
+      return (
+        "\\left." + tex(a) + "\\right|_{" + tex(b) + "=" + tex(e.args[2]) + "}"
+      );
+    case "piecewise": {
+      const rows: string[] = [];
+      for (let k = 0; k < e.args.length - 1; k += 2)
+        rows.push(tex(e.args[k]) + " & \\text{if } " + tex(e.args[k + 1]));
+      rows.push(tex(e.args[e.args.length - 1]) + " & \\text{otherwise}");
+      return "\\begin{cases}" + rows.join("\\\\") + "\\end{cases}";
+    }
     case "num":
       return value;
     case "invoke":

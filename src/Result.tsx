@@ -34,15 +34,17 @@ function Next({
   v,
   r,
   follow,
+  declared,
 }: {
   complex: boolean;
   v: Value;
   r: Row;
   follow: Actions["follow"];
+  declared?: ReadonlySet<string>;
 }) {
   let count = 0;
   try {
-    count = names([parse(v.source)]).length;
+    count = names([parse(v.source, "source", undefined, declared)]).length;
   } catch {
     return null;
   }
@@ -240,6 +242,11 @@ export function ResultView({
                   v={v}
                   r={r}
                   follow={follow}
+                  declared={
+                    c.uses?.length
+                      ? new Set(c.uses.map((u) => u.name))
+                      : undefined
+                  }
                 />
               ))}
               {r.approximate && (

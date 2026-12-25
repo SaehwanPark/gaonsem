@@ -9,6 +9,54 @@ class Unsupported(ValueError):
   pass
 
 
+class Held(s.Function):
+  """User-requested unevaluated expression, distinct from engine-unevaluated."""
+
+  def doit(self, deep=True, **hints):
+    inner = self.args[0]
+    return inner.doit(**hints) if deep else inner
+
+  def _latex(self, printer):
+    return r"\operatorname{Hold}\left(" + printer._print(self.args[0]) + r"\right)"
+
+
+INERT_TYPES = (
+  s.Sum,
+  s.Product,
+  s.Integral,
+  s.Derivative,
+  s.Limit,
+  s.Subs,
+  Held,
+  s.UnevaluatedExpr,
+)
+
+
+def is_undefined_call(expr):
+  return isinstance(expr, s.Function) and isinstance(
+    expr.func, s.core.function.UndefinedFunction
+  )
+
+
+def has_inert(expr):
+  return isinstance(expr, s.Basic) and expr.has(*INERT_TYPES)
+
+
+def has_held(expr):
+  return isinstance(expr, s.Basic) and expr.has(Held, s.UnevaluatedExpr)
+
+
+def has_unresolved_derivative(expr):
+  if not isinstance(expr, s.Basic):
+    return False
+  for d in expr.atoms(s.Derivative):
+    if not is_undefined_call(d.expr) and not (
+      isinstance(d.expr, s.Subs) and is_undefined_call(d.expr.expr)
+    ):
+      return True
+  return False
+
+
 class MathPrinter(LatexPrinter):
   def _print(self, expr, **kwargs):
     if expr is s.I:
@@ -45,6 +93,112 @@ def source(x):
     return r"\pi"
   if x is s.E:
     return r"\mathrm{e}"
+  if x is s.oo:
+    return r"\infty"
+  if x is -s.oo:
+    return r"-\infty"
+  if isinstance(x, (Held, s.UnevaluatedExpr)):
+    return r"\operatorname{Hold}(" + source(x.args[0]) + ")"
+  if isinstance(x, s.Indexed):
+    return (
+      source(x.base.label if hasattr(x.base, "label") else x.base) + "_" + source(x.indices[0])
+    )
+  if isinstance(x, s.Sum) and len(x.limits) == 1:
+    k, a, b = x.limits[0]
+    return (
+      r"\sum_{"
+      + source(k)
+      + "="
+      + source(a)
+      + "}^{"
+      + source(b)
+      + "}("
+      + source(x.function)
+      + ")"
+    )
+  if isinstance(x, s.Product) and len(x.limits) == 1:
+    k, a, b = x.limits[0]
+    return (
+      r"\prod_{"
+      + source(k)
+      + "="
+      + source(a)
+      + "}^{"
+      + source(b)
+      + "}("
+      + source(x.function)
+      + ")"
+    )
+  if isinstance(x, s.Integral) and len(x.limits) == 1:
+    lim = x.limits[0]
+    if len(lim) == 3:
+      return (
+        r"\operatorname{Int}("
+        + source(x.function)
+        + ","
+        + source(lim[0])
+        + ","
+        + source(lim[1])
+        + ","
+        + source(lim[2])
+        + ")"
+      )
+    return r"\operatorname{Int}(" + source(x.function) + "," + source(lim[0]) + ")"
+  if isinstance(x, s.Derivative):
+    out = source(x.expr)
+    for var, count in x.variable_count:
+      if count == 1:
+        out = r"\operatorname{Diff}(" + out + "," + source(var) + ")"
+      else:
+        out = r"\operatorname{Diff}(" + out + "," + source(var) + "," + str(count) + ")"
+    return out
+  if isinstance(x, s.Limit):
+    body, var, point, direction = x.args
+    d = str(direction)
+    if d == "+-":
+      return (
+        r"\operatorname{Limit}(" + source(body) + "," + source(var) + "," + source(point) + ")"
+      )
+    code = "1" if d == "+" else "-1"
+    return (
+      r"\operatorname{Limit}("
+      + source(body)
+      + ","
+      + source(var)
+      + ","
+      + source(point)
+      + ","
+      + code
+      + ")"
+    )
+  if isinstance(x, s.Subs):
+    out = x.expr
+    for var, val in zip(x.variables, x.point, strict=True):
+      out = (
+        r"\operatorname{Subs}("
+        + (out if isinstance(out, str) else source(out))
+        + ","
+        + source(var)
+        + ","
+        + source(val)
+        + ")"
+      )
+    return out
+  if isinstance(x, s.Piecewise):
+    parts = []
+    default = None
+    for expr_i, cond_i in x.args:
+      if cond_i is s.true:
+        default = expr_i
+      else:
+        parts.append(source(expr_i))
+        parts.append(source(cond_i))
+    if default is None:
+      raise Unsupported("조건이 모두 열거되지 않은 piecewise 식은 표시만 가능합니다.")
+    parts.append(source(default))
+    return r"\operatorname{piecewise}(" + ",".join(parts) + ")"
+  if is_undefined_call(x):
+    return x.func.__name__ + "(" + ",".join(map(source, x.args)) + ")"
   if isinstance(x, s.Transpose):
     return "(" + source(x.arg) + ")^T"
   if isinstance(x, (s.Symbol, s.MatrixSymbol)):
@@ -183,15 +337,33 @@ class Reader:
     self.guards = []
     self.notes = []
     self.table = table or {}
+    self.bound = {}
 
   def guard(self, test, origin="domain"):
     if test is not s.true:
       self.guards.append((origin, normalized(test)))
 
+  def _with_bound(self, name, sym_obj, reader_fn):
+    prev = self.bound.get(name)
+    self.bound[name] = sym_obj
+    try:
+      return reader_fn()
+    finally:
+      if prev is None:
+        self.bound.pop(name, None)
+      else:
+        self.bound[name] = prev
+
   def read(self, e):
     op = e["op"]
     v = e["value"]
     if op == "sym":
+      if v in self.bound:
+        return self.bound[v]
+      if "_" in v:
+        base, idx_name = v.split("_", 1)
+        if idx_name in self.bound:
+          return s.IndexedBase(base, real=not self.complex_mode)[self.bound[idx_name]]
       return self.table.get(v, s.Symbol(v, complex=True) if self.complex_mode else symbol(v))
     if op == "const":
       if v == "i" and self.complex_mode:
@@ -200,9 +372,77 @@ class Reader:
         return s.pi
       if v == "e":
         return s.E
+      if v == "inf":
+        return s.oo
       raise Unsupported("지원하지 않는 상수입니다.")
     if op == "num":
       return s.Rational(v)
+    if op == "invoke":
+      args = [self.read(child) for child in e["args"]]
+      fn = s.Function(v) if self.complex_mode else s.Function(v, real=True)
+      return fn(*args)
+    if op == "hold":
+      return Held(self.read(e["args"][0]))
+    if op in ("sum", "prod"):
+      body_node, idx_node, lo_node, hi_node = e["args"]
+      idx_name = idx_node["value"]
+      lo = self.read(lo_node)
+      hi = self.read(hi_node)
+      if idx_name in {sym.name for sym in lo.free_symbols | hi.free_symbols}:
+        raise Unsupported("합·곱의 경계에 바인딩 인덱스를 사용할 수 없습니다.")
+      idx_sym = s.Symbol(idx_name, integer=True)
+      body = self._with_bound(idx_name, idx_sym, lambda: self.read(body_node))
+      return (
+        s.Sum(body, (idx_sym, lo, hi)) if op == "sum" else s.Product(body, (idx_sym, lo, hi))
+      )
+    if op == "int":
+      body_node, var_node = e["args"][:2]
+      var_name = var_node["value"]
+      var_sym = self.table.get(
+        var_name, s.Symbol(var_name, complex=True) if self.complex_mode else symbol(var_name)
+      )
+      body = self._with_bound(var_name, var_sym, lambda: self.read(body_node))
+      if len(e["args"]) == 4:
+        lo = self.read(e["args"][2])
+        hi = self.read(e["args"][3])
+        return s.Integral(body, (var_sym, lo, hi))
+      return s.Integral(body, var_sym)
+    if op == "diff_inert":
+      body_node, var_node = e["args"][:2]
+      var_sym = self.read(var_node)
+      order = self.read(e["args"][2]) if len(e["args"]) == 3 else s.S.One
+      if not order.is_Integer or order < 1:
+        raise Unsupported("미분 차수는 양의 정수여야 합니다.")
+      body = self.read(body_node)
+      return s.Derivative(body, (var_sym, int(order)), evaluate=False)
+    if op == "limit":
+      body_node, var_node, pt_node = e["args"][:3]
+      var_name = var_node["value"]
+      var_sym = self.table.get(var_name, symbol(var_name))
+      pt = self.read(pt_node)
+      body = self._with_bound(var_name, var_sym, lambda: self.read(body_node))
+      direction = "+-"
+      if len(e["args"]) == 4:
+        code = self.read(e["args"][3])
+        if code == 1:
+          direction = "+"
+        elif code == -1:
+          direction = "-"
+      return s.Limit(body, var_sym, pt, dir=direction)
+    if op == "subs":
+      body_node, var_node, val_node = e["args"]
+      var_name = var_node["value"]
+      var_sym = self.table.get(var_name, symbol(var_name))
+      val = self.read(val_node)
+      body = self._with_bound(var_name, var_sym, lambda: self.read(body_node))
+      return s.Subs(body, var_sym, val)
+    if op == "piecewise":
+      pairs = []
+      raw = e["args"]
+      for k in range(0, len(raw) - 1, 2):
+        pairs.append((self.read(raw[k]), self.read(raw[k + 1])))
+      pairs.append((self.read(raw[-1]), s.true))
+      return s.Piecewise(*pairs)
     args = [self.read(child) for child in e["args"]]
     a = args[0]
     if op == "matrix":
@@ -274,11 +514,165 @@ class Reader:
     raise Unsupported("지원하지 않는 연산입니다.")
 
 
+def _fresh_symbol(base_sym, forbidden):
+  root = base_sym.name.split("_", 1)[0]
+  forbidden_names = {sym.name for sym in forbidden}
+  i = 1
+  while True:
+    name = f"{root}_{i}"
+    if name not in forbidden_names:
+      return s.Symbol(name, **base_sym.assumptions0)
+    i += 1
+
+
+def _free_in(expr):
+  return expr.free_symbols if isinstance(expr, s.Basic) else set()
+
+
+def _substitute_with_alpha(expr, bindings):
+  """Capture-avoiding substitution with alpha-renaming for bound variables."""
+  if not bindings or not isinstance(expr, s.Basic):
+    return expr
+  if isinstance(expr, s.Symbol):
+    return bindings.get(expr, expr)
+  if isinstance(expr, (s.Sum, s.Product)):
+    body = expr.function
+    new_limits = []
+    inner_bindings = dict(bindings)
+    # Process outer limits first; limit bounds are evaluated outside their own variable.
+    for var, lo, hi in expr.limits:
+      new_lo = _substitute_with_alpha(lo, inner_bindings)
+      new_hi = _substitute_with_alpha(hi, inner_bindings)
+      inner_bindings = {k: v for k, v in inner_bindings.items() if k.name != var.name}
+      free_repl = (
+        set().union(*(_free_in(v) for v in inner_bindings.values()))
+        if inner_bindings
+        else set()
+      )
+      free_repl_names = {sym.name for sym in free_repl}
+      body_free_names = {sym.name for sym in _free_in(body)}
+      if var.name in free_repl_names and any(k.name in body_free_names for k in inner_bindings):
+        forbidden = _free_in(body) | free_repl | set(inner_bindings.keys()) | {var}
+        fresh = _fresh_symbol(var, forbidden)
+        body = _substitute_with_alpha(body, {var: fresh})
+        var = fresh
+      new_limits.append((var, new_lo, new_hi))
+    new_body = _substitute_with_alpha(body, inner_bindings)
+    cls = s.Sum if isinstance(expr, s.Sum) else s.Product
+    return cls(new_body, *new_limits)
+  if isinstance(expr, s.Integral):
+    body = expr.function
+    new_limits = []
+    inner_bindings = dict(bindings)
+    for lim in expr.limits:
+      var = lim[0]
+      if len(lim) == 3:
+        new_lo = _substitute_with_alpha(lim[1], inner_bindings)
+        new_hi = _substitute_with_alpha(lim[2], inner_bindings)
+        inner_bindings = {k: v for k, v in inner_bindings.items() if k.name != var.name}
+        free_repl = (
+          set().union(*(_free_in(v) for v in inner_bindings.values()))
+          if inner_bindings
+          else set()
+        )
+        free_repl_names = {sym.name for sym in free_repl}
+        body_free_names = {sym.name for sym in _free_in(body)}
+        if var.name in free_repl_names and any(
+          k.name in body_free_names for k in inner_bindings
+        ):
+          forbidden = _free_in(body) | free_repl | set(inner_bindings.keys()) | {var}
+          fresh = _fresh_symbol(var, forbidden)
+          body = _substitute_with_alpha(body, {var: fresh})
+          var = fresh
+        new_limits.append((var, new_lo, new_hi))
+      else:
+        inner_bindings = {k: v for k, v in inner_bindings.items() if k.name != var.name}
+        free_repl = (
+          set().union(*(_free_in(v) for v in inner_bindings.values()))
+          if inner_bindings
+          else set()
+        )
+        free_repl_names = {sym.name for sym in free_repl}
+        body_free_names = {sym.name for sym in _free_in(body)}
+        if var.name in free_repl_names and any(
+          k.name in body_free_names for k in inner_bindings
+        ):
+          forbidden = _free_in(body) | free_repl | set(inner_bindings.keys()) | {var}
+          fresh = _fresh_symbol(var, forbidden)
+          body = _substitute_with_alpha(body, {var: fresh})
+          var = fresh
+        new_limits.append((var,))
+    new_body = _substitute_with_alpha(body, inner_bindings)
+    return s.Integral(new_body, *new_limits)
+  if isinstance(expr, s.Limit):
+    body, var, point, direction = expr.args
+    new_point = _substitute_with_alpha(point, bindings)
+    inner_bindings = {k: v for k, v in bindings.items() if k.name != var.name}
+    free_repl = (
+      set().union(*(_free_in(v) for v in inner_bindings.values())) if inner_bindings else set()
+    )
+    free_repl_names = {sym.name for sym in free_repl}
+    body_free_names = {sym.name for sym in _free_in(body)}
+    if var.name in free_repl_names and any(k.name in body_free_names for k in inner_bindings):
+      forbidden = _free_in(body) | free_repl | set(inner_bindings.keys()) | {var}
+      fresh = _fresh_symbol(var, forbidden)
+      body = _substitute_with_alpha(body, {var: fresh})
+      var = fresh
+    return s.Limit(_substitute_with_alpha(body, inner_bindings), var, new_point, dir=direction)
+  if isinstance(expr, s.Derivative):
+    # If substituting a differentiation variable with a non-symbol expression, wrap in Subs.
+    sub_vars = [
+      var
+      for var, _ in expr.variable_count
+      if var in bindings and not isinstance(bindings[var], s.Symbol)
+    ]
+    if sub_vars:
+      other = {k: v for k, v in bindings.items() if k not in sub_vars}
+      base = _substitute_with_alpha(expr, other) if other else expr
+      return s.Subs(base, tuple(sub_vars), tuple(bindings[k] for k in sub_vars))
+    new_vc = [(bindings.get(var, var), count) for var, count in expr.variable_count]
+    new_body = _substitute_with_alpha(expr.expr, bindings)
+    return s.Derivative(new_body, *new_vc, evaluate=False)
+  if isinstance(expr, s.Subs):
+    body = expr.expr
+    new_point = tuple(_substitute_with_alpha(p, bindings) for p in expr.point)
+    inner_bindings = {k: v for k, v in bindings.items() if k not in expr.variables}
+    return s.Subs(_substitute_with_alpha(body, inner_bindings), expr.variables, new_point)
+  if isinstance(expr, s.Indexed):
+    new_base = _substitute_with_alpha(expr.base, bindings)
+    new_indices = tuple(_substitute_with_alpha(idx, bindings) for idx in expr.indices)
+    return s.Indexed(new_base, *new_indices)
+  if not expr.args:
+    return expr
+  new_args = tuple(_substitute_with_alpha(arg, bindings) for arg in expr.args)
+  if new_args == expr.args:
+    return expr
+  if isinstance(expr, Held):
+    return Held(*new_args)
+  return expr.func(*new_args)
+
+
+def capture_free_subs(expr, bindings):
+  return _substitute_with_alpha(expr, bindings) if bindings else expr
+
+
 def substitute(expr, bindings):
-  return expr.xreplace(bindings) if bindings else expr
+  if not bindings:
+    return expr
+  if has_inert(expr):
+    return capture_free_subs(expr, bindings)
+  return expr.xreplace(bindings)
 
 
 def invalid(expr):
+  if isinstance(expr, s.Basic) and expr.has(s.Sum, s.Product, s.Integral, s.Limit):
+    # Infinite bounds inside inert sums/integrals/limits are valid symbolic syntax.
+    if expr.has(s.zoo, s.nan, s.I):
+      return True
+    stripped = expr.xreplace(
+      {node: s.S.Zero for node in expr.atoms(s.Sum, s.Product, s.Integral, s.Limit)}
+    )
+    return stripped.has(s.oo, -s.oo)
   return expr.has(s.zoo, s.nan, s.oo, -s.oo, s.I)
 
 

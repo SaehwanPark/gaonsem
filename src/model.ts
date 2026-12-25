@@ -13,9 +13,10 @@ import {
   isCondition,
   display,
 } from "./parser";
-export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.50.0";
+export const engine = "SymPy 1.13.3 · mpmath 1.3.0 · 가온셈 0.51.0";
 export const commands = {
   exact: "정확히 계산",
+  evaluate: "식 평가·전개",
   contour: "등고선·영역",
   surface: "함수 곡면·단면",
   sweep: "매개변수 반복 표",
@@ -338,8 +339,12 @@ export const byteLimit = 5 * 1024 * 1024;
 function branchesOf(res: Result) {
   return res.explore ? [...res.rows, res.explore] : res.rows;
 }
-function validateCondition(t: Cell["inherited"][number]) {
-  if (!isCondition(parse(t.source))) throw Error("지원하지 않는 조건입니다.");
+function validateCondition(
+  t: Cell["inherited"][number],
+  declared?: ReadonlySet<string>,
+) {
+  if (!isCondition(parse(t.source, "source", undefined, declared)))
+    throw Error("지원하지 않는 조건입니다.");
 }
 // In v1, both Greek pi and MathLive's exponentialE were assignable symbols.
 function migrateSymbols(doc: Doc) {
@@ -441,8 +446,12 @@ export function loadDocument(raw: string) {
       )
         throw Error("분기 또는 값 ID가 중복됩니다.");
       branches.add(r.id);
-      for (const v of [...r.values, ...(r.details ?? [])]) parse(v.source);
-      for (const cond of r.conditions) validateCondition(cond);
+      const declared = c.uses?.length
+        ? new Set(c.uses.map((u) => u.name))
+        : undefined;
+      for (const v of [...r.values, ...(r.details ?? [])])
+        parse(v.source, "source", undefined, declared);
+      for (const cond of r.conditions) validateCondition(cond, declared);
       if (
         [
           "undefined",
@@ -456,8 +465,12 @@ export function loadDocument(raw: string) {
       )
         throw Error("결과 상태와 값이 일치하지 않습니다.");
     }
-    for (const cond of c.inherited) validateCondition(cond);
-    for (const v of c.related ?? []) parse(v.source);
+    const cellDeclared = c.uses?.length
+      ? new Set(c.uses.map((u) => u.name))
+      : undefined;
+    for (const cond of c.inherited) validateCondition(cond, cellDeclared);
+    for (const v of c.related ?? [])
+      parse(v.source, "source", undefined, cellDeclared);
     if (
       c.ref &&
       !linked(doc, c) &&
@@ -640,9 +653,15 @@ export function follow(
     original:
       op === "plot" && parent.settings.op === "simplify" ? parent.source : "",
   });
+  if (parent.uses?.length) c.uses = parent.uses;
+  const declared = c.uses?.length
+    ? new Set(c.uses.map((u) => u.name))
+    : undefined;
   c.settings.table = Object.fromEntries(
     Object.entries(parent.settings.table)
-      .filter(([k]) => names([parse(c.source)]).includes(k))
+      .filter(([k]) =>
+        names([parse(c.source, "source", undefined, declared)]).includes(k),
+      )
       .map(([k, d]) => [k, { ...d, value: "" }]),
   );
   if (row.id === "difference") {
@@ -664,6 +683,7 @@ export function follow(
       branch: row.id,
       value: value.id,
     };
+  if (parent.uses?.length) c.uses = parent.uses;
   return c;
 }
 function imaginary(e: Expr): Expr {
@@ -719,12 +739,14 @@ export function expressions(c: Cell, doc?: Doc) {
   if (!es.length) throw new Diagnostic("수식을 입력하세요.");
   return es;
 }
-export function symbols(c: Cell, es: Expr[]) {
+export function symbols(c: Cell, es: Expr[], declared?: ReadonlySet<string>) {
   return names([
     ...es,
     ...constraints(c.settings),
-    ...c.inherited.map((v) => parse(v.source)),
-    ...(c.related ?? []).map((v) => parse(v.source)),
+    ...c.inherited.map((v) => parse(v.source, "inherited", undefined, declared)),
+    ...(c.related ?? []).map((v) =>
+      parse(v.source, "source", undefined, declared),
+    ),
   ]);
 }
 export function optimizing(op: Op) {
@@ -808,8 +830,9 @@ export function prepare(c: Cell, doc?: Doc) {
       "이전 문서의 함수 표기를 확인하세요. 곱셈이라면 *를 넣으세요.",
     );
   const es = expressions(c, doc);
+  const scope = functionScope(c, doc);
   const s = c.settings;
-  const all = symbols(c, es);
+  const all = symbols(c, es, scope?.known);
   const vars = s.vars.length
     ? s.vars
     : all.length === 1 ||
@@ -925,7 +948,7 @@ export function prepare(c: Cell, doc?: Doc) {
   const assume = splitList(s.assume, "assume");
   const inherited = c.inherited.map((v) => ({
     origin: v.origin,
-    expr: parse(v.source, "inherited"),
+    expr: parse(v.source, "inherited", undefined, scope?.known),
   }));
   if (![...assume, ...inherited.map((x) => x.expr)].every(isCondition))
     bad("가정에는 등식 또는 부등식을 입력하세요.", "assume");
@@ -982,7 +1005,7 @@ export function prepare(c: Cell, doc?: Doc) {
       s.op === "substitute" || s.op === "statics"
         ? (c.related ?? []).map((v) => ({
             label: v.label,
-            expr: parse(v.source),
+            expr: parse(v.source, "source", undefined, scope?.known),
           }))
         : [],
     declarations: shapes(

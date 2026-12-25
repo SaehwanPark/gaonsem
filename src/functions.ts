@@ -8,37 +8,51 @@ import {
 } from "./parser";
 import type { Cell, Doc, Result } from "./model";
 
-const head = /^\s*([A-Za-z]{1,16})\s*(?:\\left\s*)?\(([^()]*)\)\s*=/;
+const head = /^\s*([A-Za-z]{1,16})\s*(?:\\left\s*)?\(([^()]*)\)\s*(=)?/;
 function identity(c: Cell) {
   if (c.kind !== "math" || c.settings.op !== "define") return;
   const m = head.exec(c.source);
   if (!m) return;
+  const hasBody = m[3] === "=";
+  if (!hasBody && c.source.slice(m[0].length).trim() !== "") return;
   return {
     name: m[1],
     args: m[2]
       .replace(/\\right\s*$/, "")
-      .split(",")
-      .map((v) => v.trim()),
+      .split(/[,;]/)
+      .map((v) => v.trim())
+      .filter(Boolean),
     offset: m[0].length,
-    body: c.source.slice(m[0].length),
+    body: hasBody ? c.source.slice(m[0].length) : "",
+    abstract: !hasBody,
   };
 }
+const greekArg =
+  /^\\?(?:alpha|beta|gamma|delta|epsilon|zeta|eta|theta|iota|kappa|lambda|mu|nu|xi|omicron|pi|rho|sigma|tau|upsilon|phi|chi|psi|omega)$/;
 function signature(c: Cell) {
   const def = identity(c);
-  if (!def) throw new Diagnostic("함수를 f(x)=x^2+1 형태로 정의하세요.");
+  if (!def)
+    throw new Diagnostic(
+      "함수를 f(x)=x^2+1 또는 미정의 기호 함수 f(x, t) 형태로 정의하세요.",
+    );
   if (reservedFunction(def.name))
     throw new Diagnostic(
       "내장 함수 또는 예약 이름을 정의할 수 없습니다.",
       0,
       def.offset,
     );
+  const validArg = (a: string) =>
+    def.abstract ? /^[a-zA-Z]$/.test(a) || greekArg.test(a) : /^[a-zA-Z]$/.test(a);
   if (
+    !def.args.length ||
     def.args.length > 8 ||
     new Set(def.args).size !== def.args.length ||
-    def.args.some((a) => !/^[a-zA-Z]$/.test(a))
+    def.args.some((a) => !validArg(a))
   )
     throw new Diagnostic(
-      "형식 인수는 서로 다른 영문자 1~8개로 지정하세요.",
+      def.abstract
+        ? "기호 함수의 인수는 서로 다른 기호 1~8개로 지정하세요."
+        : "형식 인수는 서로 다른 영문자 1~8개로 지정하세요.",
       0,
       def.offset,
     );
@@ -54,7 +68,7 @@ export function dependencies(c: Cell, doc: Doc): References {
     if (def && !earlier.has(def.name) && !reservedFunction(def.name))
       earlier.set(def.name, other.id);
   }
-  const sources = [identity(c)?.body ?? c.source];
+  const sources = [identity(c)?.abstract ? "" : (identity(c)?.body ?? c.source)];
   if (c.settings.op === "substitute") sources.push(c.settings.bindings);
   if (c.settings.op === "contour")
     for (const key of ["bounds", "resolution", "levels", "marker"])
@@ -125,6 +139,21 @@ export function functionScope(c: Cell, doc?: Doc) {
         e.start,
         e.end,
       );
+    if (def.abstract) {
+      if (records.indexOf(source) >= records.findIndex((v) => v.id === owner.id))
+        throw new Diagnostic(
+          def.name + " 함수는 먼저 정의해야 합니다.",
+          e.start,
+          e.end,
+        );
+      if (!source.snapshot || source.snapshot.stale)
+        throw new Diagnostic(
+          def.name + " 정의 셀을 먼저 실행하세요.",
+          e.start,
+          e.end,
+        );
+      return { ...e, args };
+    }
     // Resolve the body where it was declared. Callers only add names for cycle detection.
     const used = doc ? dependencies(source, doc) : (source.uses ?? []);
     const local = new Set([...stack, def.name, ...used.map((u) => u.name)]);
@@ -167,6 +196,27 @@ export function functionScope(c: Cell, doc?: Doc) {
     const def = signature(c);
     if (defs.get(def.name)?.id !== c.id)
       throw new Diagnostic("이미 정의한 함수 이름입니다.", 0, def.offset);
+    if (def.abstract) {
+      const local = new Set([...known, def.name]);
+      const answer = tex(parse(c.source, "source", undefined, local));
+      return {
+        kind: "expression",
+        title: "기호 함수 선언",
+        proof: [
+          "미정의 기호 함수입니다. 이후 셀에서 미분·치환·합·적분 안에 합성해 다룰 수 있습니다.",
+        ],
+        rows: [
+          {
+            id: "definition",
+            status: "expression",
+            label: def.name,
+            answer,
+            conditions: [],
+            values: [],
+          },
+        ],
+      };
+    }
     const local = new Set([...known, def.name]);
     let body: Expr;
     try {
