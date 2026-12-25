@@ -49,6 +49,7 @@ const aliases = new Map(
     "\\rVert": "‖",
     "\\|": "‖",
     "||": "‖",
+    "\\odot": "⊙",
     "\\in": "in",
     "∈": "in",
     "\\mathbb{Z}": "ℤ",
@@ -91,6 +92,7 @@ for (const name of trig) {
   aliases.set(functionTex(name), name);
   aliases.set(functionTex(name).slice(1), name);
 }
+const matrixOps = ["tr", "det", "logdet", "inv", "diag", "hadamard", "eye"];
 const inertOps = [
   "Sum",
   "Prod",
@@ -104,6 +106,7 @@ const inertOps = [
 const funcs = ["sqrt", ...trig, "ln", "log", "exp", "abs"];
 for (const f of funcs) aliases.set("\\" + f, f);
 aliases.set("\\infty", "∞");
+aliases.set("\\det", "det");
 const tokenRe =
   /\\(?:begin|end)\{(?:p|b)?matrix\}|\\\\|\\mathrm\{[ei]\}|\\exponentialE|\\operatorname\{[a-zA-Z]+\}|[a-zA-Z]{2,}(?=\s*(?:\\left\s*)?\()|\s+|\\(?:left|right|,|;|!|quad| )|\\mathbb\{Z\}|\\[a-zA-Z]+|\\\||\d+(?:\.\d+)?|\.\d+|sqrt|sin|cos|exp|abs|log|ln|lambda|alpha|beta|gamma|theta|<=|>=|!=|\|\||./gsu;
 type Token = { text: string; start: number; end: number };
@@ -111,13 +114,13 @@ export function reservedFunction(name: string) {
   return (
     funcs.includes(name) ||
     inertOps.includes(name) ||
+    matrixOps.includes(name) ||
     greek.includes(name) ||
     aliases.has(name) ||
     [
       "frac",
       "in",
       "pi",
-      "det",
       "sum",
       "prod",
       "int",
@@ -147,6 +150,7 @@ function tokenize(s: string, declared?: ReadonlySet<string>) {
       !declared?.has(name) &&
       !funcs.includes(name) &&
       !inertOps.includes(name) &&
+      !matrixOps.includes(name) &&
       !greek.includes(name) &&
       !["frac", "in", "sum", "prod", "int", "infty"].includes(name) &&
       (raw.startsWith("\\operatorname{") ||
@@ -357,6 +361,18 @@ function read(
       }
       fail("적분 변수를 dx처럼 입력하세요.");
     }
+    if (matrixOps.includes(t)) {
+      take();
+      const args = commaArgs("(", ")", false);
+      const endPos = tokens[i - 1].end;
+      if (t === "hadamard") {
+        if (args.length !== 2)
+          fail("hadamard(A, B)는 행렬 인수 2개가 필요합니다.");
+        return node("hadamard", args, start, endPos);
+      }
+      if (args.length !== 1) fail(t + "(A)는 인수 1개가 필요합니다.");
+      return node(t, args, start, endPos);
+    }
     if (inertOps.includes(t)) {
       take();
       const args = commaArgs("(", ")", false);
@@ -510,10 +526,10 @@ function read(
     let openDivision = false;
     while (true) {
       const t = peek();
-      if (t === "*" || t === "/") {
+      if (t === "*" || t === "/" || t === "⊙") {
         take();
         openDivision = t === "/" && !["(", "{"].includes(peek());
-        e = binary(t, e, unary());
+        e = binary(t === "⊙" ? "hadamard" : t, e, unary());
       } else if (
         integralDepth > 0 &&
         t === "d" &&
@@ -527,6 +543,7 @@ function read(
         declared?.has(t) ||
         funcs.includes(t) ||
         inertOps.includes(t) ||
+        matrixOps.includes(t) ||
         ["(", "frac", "[", "\\sum", "\\prod", "\\int"].includes(t) ||
         (["‖", "|"].includes(t) && !delimiters.includes(t))
       ) {
@@ -693,6 +710,21 @@ export function tex(e: Expr, parent = 0): string {
       return (
         "\\left." + tex(a) + "\\right|_{" + tex(b) + "=" + tex(e.args[2]) + "}"
       );
+    case "tr":
+      return "\\operatorname{tr}\\left(" + tex(a) + "\\right)";
+    case "det":
+      return "\\det\\left(" + tex(a) + "\\right)";
+    case "logdet":
+      return "\\ln\\det\\left(" + tex(a) + "\\right)";
+    case "inv":
+      return "{" + tex(a, 5) + "}^{-1}";
+    case "diag":
+      return "\\operatorname{diag}\\left(" + tex(a) + "\\right)";
+    case "eye":
+      return "I_{" + tex(a) + "}";
+    case "hadamard":
+      out = tex(a, 2) + "\\odot " + tex(b, 2);
+      break;
     case "piecewise": {
       const rows: string[] = [];
       for (let k = 0; k < e.args.length - 1; k += 2)

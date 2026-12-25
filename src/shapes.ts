@@ -5,6 +5,10 @@ export const declaration = z.strictObject({
   rows: z.string().max(32),
   cols: z.string().max(32),
   symmetric: z.boolean(),
+  invertible: z.boolean().optional(),
+  pd: z.boolean().optional(),
+  psd: z.boolean().optional(),
+  fullColRank: z.boolean().optional(),
   value: z.string().max(4096),
 });
 export type Declaration = z.infer<typeof declaration>;
@@ -61,6 +65,54 @@ function infer(e: Expr, table: Table): Size {
       const d = table[e.value];
       return !d || d.kind === "scalar" ? null : [d.rows, d.cols];
     }
+    case "eye": {
+      if (a) fail("단위행렬의 크기는 스칼라 정수 또는 차원 기호입니다.", e);
+      const dim =
+        e.args[0].op === "num" || e.args[0].op === "sym" ? e.args[0].value : "n";
+      return [dim, dim];
+    }
+    case "tr":
+    case "det":
+    case "logdet":
+      if (!a || a[0] !== a[1])
+        fail(
+          e.op + " 연산은 정방행렬이 필요합니다. 현재 크기 " +
+            (a?.join("×") ?? "스칼라"),
+          e,
+        );
+      return null;
+    case "inv":
+      if (!a || a[0] !== a[1])
+        fail(
+          "역행렬은 정방행렬이 필요합니다. 현재 크기 " +
+            (a?.join("×") ?? "스칼라"),
+          e,
+        );
+      return a;
+    case "diag":
+      if (!a) fail("diag에 벡터 또는 행렬 크기를 지정하세요.", e);
+      if (a[1] === "1") return [a[0], a[0]];
+      if (a[0] === a[1]) return [a[0], "1"];
+      fail("diag는 열벡터 또는 정방행렬에 적용합니다.", e);
+      break;
+    case "hadamard":
+      if (!a || !b || a[0] !== b[0] || a[1] !== b[1])
+        fail(
+          "성분별 곱(hadamard)은 두 행렬의 크기가 같아야 합니다. " +
+            (a?.join("×") ?? "스칼라") +
+            " 및 " +
+            (b?.join("×") ?? "스칼라"),
+          e,
+        );
+      return a;
+    case "^":
+      if (a && e.args[1].op === "neg" && e.args[1].args[0].op === "num" && e.args[1].args[0].value === "1") {
+        if (a[0] !== a[1])
+          fail("역행렬은 정방행렬이 필요합니다.", e);
+        return a;
+      }
+      if (a || b) fail("이 연산은 스칼라에서 지원합니다.", e);
+      return null;
     case "matrix":
       if (args.some(Boolean)) fail("행렬 성분은 스칼라여야 합니다.", e);
       return [String(args.length / Number(e.value)), e.value];

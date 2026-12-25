@@ -65,6 +65,14 @@ class MathPrinter(LatexPrinter):
       return r"\mathrm{e}"
     return super()._print(expr, **kwargs)
 
+  def _print_Determinant(self, expr):
+    return r"\det\left(" + self._print(expr.arg) + r"\right)"
+
+  def _print_log(self, expr):
+    if isinstance(expr.args[0], s.Determinant):
+      return r"\ln\det\left(" + self._print(expr.args[0].arg) + r"\right)"
+    return super()._print_log(expr)
+
 
 def latex(value):
   return MathPrinter(
@@ -199,6 +207,21 @@ def source(x):
     return r"\operatorname{piecewise}(" + ",".join(parts) + ")"
   if is_undefined_call(x):
     return x.func.__name__ + "(" + ",".join(map(source, x.args)) + ")"
+  if isinstance(x, s.Inverse):
+    return "inv(" + source(x.arg) + ")"
+  if isinstance(x, s.Trace):
+    return "tr(" + source(x.arg) + ")"
+  if isinstance(x, s.Determinant):
+    return "det(" + source(x.arg) + ")"
+  if isinstance(x, s.Identity):
+    return "eye(" + source(x.rows) + ")"
+  if isinstance(x, s.HadamardProduct):
+    out = source(x.args[0])
+    for arg in x.args[1:]:
+      out = "hadamard(" + out + "," + source(arg) + ")"
+    return out
+  if isinstance(x, s.log) and isinstance(x.args[0], s.Determinant):
+    return "logdet(" + source(x.args[0].arg) + ")"
   if isinstance(x, s.Transpose):
     return "(" + source(x.arg) + ")^T"
   if isinstance(x, (s.Symbol, s.MatrixSymbol)):
@@ -465,6 +488,47 @@ class Reader:
       self.guard(s.Ne(s.cos(a), 0))
     if op in UNARY:
       return UNARY[op](a)
+    if op == "tr":
+      if not a.is_Matrix or a.rows != a.cols:
+        raise Unsupported("대각합(tr)은 정방행렬이 필요합니다.")
+      return s.trace(a) if isinstance(a, s.MatrixBase) else s.Trace(a)
+    if op == "det":
+      if not a.is_Matrix or a.rows != a.cols:
+        raise Unsupported("행렬식(det)은 정방행렬이 필요합니다.")
+      return a.det() if isinstance(a, s.MatrixBase) else s.Determinant(a)
+    if op == "logdet":
+      if not a.is_Matrix or a.rows != a.cols:
+        raise Unsupported("로그행렬식(logdet)은 정방행렬이 필요합니다.")
+      det_expr = a.det() if isinstance(a, s.MatrixBase) else s.Determinant(a)
+      self.guard(s.Gt(det_expr, 0), "assumption")
+      return s.log(det_expr)
+    if op == "inv":
+      if not a.is_Matrix or a.rows != a.cols:
+        raise Unsupported("역행렬은 정방행렬이 필요합니다.")
+      if isinstance(a, s.MatrixBase):
+        if a.det() == 0:
+          raise Unsupported("특이행렬이라 역행렬이 존재하지 않습니다.")
+        return a.inv()
+      return s.Inverse(a)
+    if op == "diag":
+      if not a.is_Matrix:
+        raise Unsupported("diag에 벡터 또는 정방행렬을 지정하세요.")
+      if isinstance(a, s.MatrixBase):
+        if a.cols == 1:
+          return s.diag(*a)
+        if a.rows == a.cols:
+          return s.Matrix([a[i, i] for i in range(a.rows)])
+      return s.DiagonalOf(a) if a.rows == a.cols else s.Function("diag")(a)
+    if op == "eye":
+      dim = int(a) if a.is_Integer else a
+      return s.Identity(dim)
+    if op == "hadamard":
+      b = args[1]
+      if not a.is_Matrix or not b.is_Matrix or a.shape != b.shape:
+        raise Unsupported("성분별 곱(hadamard)은 같은 크기의 두 행렬이 필요합니다.")
+      if isinstance(a, s.MatrixBase) and isinstance(b, s.MatrixBase):
+        return a.multiply_elementwise(b)
+      return s.HadamardProduct(a, b)
     if op == "transpose":
       if not a.is_Matrix:
         raise Unsupported("전치할 행렬이나 열벡터를 지정하세요.")
@@ -483,6 +547,16 @@ class Reader:
     if op == "/":
       self.guard(s.Ne(b, 0))
       return a / b
+    if op == "^" and a.is_Matrix:
+      if b == -1:
+        if a.rows != a.cols:
+          raise Unsupported("역행렬은 정방행렬이 필요합니다.")
+        if isinstance(a, s.MatrixBase):
+          if a.det() == 0:
+            raise Unsupported("특이행렬이라 역행렬이 존재하지 않습니다.")
+          return a.inv()
+        return s.Inverse(a)
+      raise Unsupported("행렬 거듭제곱은 역행렬 A^{-1}을 지원합니다.")
     if op == "^" and self.complex_mode:
       if b.is_negative:
         self.guard(s.Ne(a, 0))

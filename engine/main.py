@@ -216,7 +216,7 @@ def calculate(data, progress=None):
     return extra
   guards.extend(extra[0])
   if (
-    op in ("gradient", "jacobian", "hessian")
+    op in ("gradient", "differential", "jacobian", "hessian")
     or op == "diff"
     and any(x.is_Matrix for x in variables)
   ):

@@ -41,7 +41,7 @@ pnpm run dev
 | 방정식과 해집합 | `/solve`, `/inequality`, `/root`, `/complex` |
 | 미적분과 급수 | `/diff`, `/limit`, `/integrate`, `/definite`, `/multiple`, `/taylor`, `/sum` |
 | 선형대수 | `/matrix`, `/basis`, `/eigen`, `/decompose`, `/svd` |
-| 미분과 최적화 | `/gradient`, `/jacobian`, `/hessian`, `/minimize`, `/maximize`, `/statics` |
+| 미분과 최적화 | `/gradient`, `/differential`, `/jacobian`, `/hessian`, `/minimize`, `/maximize`, `/statics` |
 | 미분방정식과 동학 | `/ode`, `/ivp`, `/phase`, `/recurrence`, `/bellman` |
 | 확률과 자료 분석 | `/distribution`, `/moments`, `/data`, `/stats`, `/test`, `/ols`, `/mle` |
 | 변환과 공학 | `/laplace`, `/fourier`, `/dft`, `/control`, `/heat` |

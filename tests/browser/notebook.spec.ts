@@ -353,7 +353,7 @@ test("미지원 함수와 인수 오류는 워커 생성 전에 위치를 표시
 }) => {
   const c = page.locator("article");
   const input = c.locator(".source");
-  for (const source of ["2+sec(x)", "2+csc(x)", "2+det(A)", "sin(x,y)"]) {
+  for (const source of ["2+sec(x)", "2+csc(x)", "2+cot(A)", "sin(x,y)"]) {
     await input.fill(source);
     await expect(c.locator(".primary")).toBeDisabled();
     await expect(c.locator(".error")).toContainText(
@@ -369,7 +369,7 @@ test("미지원 함수와 인수 오류는 워커 생성 전에 위치를 표시
   const editor = c.locator("math-field");
   await editor.click();
   await expect(editor).toBeFocused();
-  await editor.pressSequentially("det(A)");
+  await editor.pressSequentially("cot(A)");
   await expect(c.locator(".error")).toContainText("곱셈");
   await c.locator(".error").click();
   await expect(input).toBeFocused();
