@@ -1,6 +1,6 @@
 # 가온셈 작업 화면과 계산 규칙
 
-[개발 순서](proposal.md) · [인수 기준](specification.md) · [샘플 입출력](examples.md) · [실행과 저장](architecture.md)
+[개발 순서](proposal.md) · [인수 기준](specification.md) · [샘플 입출력](examples.md) · [실행과 저장](architecture.md) · [명령어 UX 안건](command-ux.md)
 
 이 문서는 구현할 동작을 정한다. 첫 버전의 완료 경로는 **한 식을 입력해 조건이 붙은 답을 얻고, 그 답을 대입·그래프·보고서에서 다시 쓰는 것**이다. 벡터 미분과 최적화는 같은 셀 형식으로 이어진다. 아래 화면은 설계 예시이며 실제 기술 선택과 측정 결과는 [기술 설계](architecture.md)에 기록했다.
 

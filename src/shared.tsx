@@ -1,7 +1,14 @@
 import katex from "katex";
 import { useEffect, useRef, type ReactNode, useState } from "react";
-import { X, ChevronDown, Search, Check } from "lucide-react";
+import { X, ChevronDown, ChevronRight, Search, Check } from "lucide-react";
 import { commands, type Op } from "./model";
+import {
+  commandCatalog,
+  featuredCommands,
+  groupCommandsByCategory,
+  searchCommands,
+  type CommandCategory,
+} from "./commandCatalog";
 
 export function MathText({
   text,
@@ -69,6 +76,11 @@ export function Modal({
     </dialog>
   );
 }
+const nonFeaturedOps = (Object.keys(commands) as Op[]).filter(
+  (op) => !commandCatalog[op].featured,
+);
+const extraGroups = groupCommandsByCategory(nonFeaturedOps);
+
 export function Command({
   value,
   select,
@@ -79,11 +91,20 @@ export function Command({
   label?: string;
 }) {
   const [open, set] = useState(false);
+  const [openUp, setOpenUp] = useState(false);
   const [q, search] = useState("");
   const [i, index] = useState(0);
-  const options = (Object.keys(commands) as Op[]).filter((k) =>
-    (commands[k] + "/" + k).includes(q.toLowerCase().trim()),
-  );
+  const [expanded, setExpanded] = useState<CommandCategory | null>(null);
+  const trimmed = q.trim();
+  const options = trimmed ? searchCommands(trimmed) : [];
+  const visibleOps: Op[] = trimmed
+    ? options
+    : [
+        ...featuredCommands,
+        ...(expanded
+          ? (extraGroups.find((g) => g.category === expanded)?.ops ?? [])
+          : []),
+      ];
   const root = useRef<HTMLFieldSetElement>(null);
   useEffect(() => {
     if (open) root.current?.querySelector("input")?.focus();
@@ -91,6 +112,27 @@ export function Command({
   function choose(op: Op) {
     select(op);
     set(false);
+  }
+  function renderOption(op: Op) {
+    const pos = visibleOps.indexOf(op);
+    return (
+      <button
+        type="button"
+        key={op}
+        className={"option " + (pos === i ? "selected" : "")}
+        onMouseEnter={() => {
+          if (pos >= 0) index(pos);
+        }}
+        onClick={() => choose(op)}
+      >
+        <span className="option-title">
+          {commands[op]}
+          <small>/{op}</small>
+          {!label && op === value && <Check />}
+        </span>
+        <span className="option-example">{commandCatalog[op].example}</span>
+      </button>
+    );
   }
   return (
     <fieldset
@@ -104,21 +146,30 @@ export function Command({
         type="button"
         className={label ? "" : "outline"}
         aria-expanded={open}
-        onClick={() => {
+        onClick={(e) => {
+          if (!open) {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const spaceBelow = window.innerHeight - rect.bottom;
+            setOpenUp(spaceBelow < 360 && rect.top > spaceBelow);
+            search("");
+            index(0);
+            const activeCategory = commandCatalog[value].featured
+              ? null
+              : commandCatalog[value].category;
+            setExpanded(label ? null : activeCategory);
+          }
           set(!open);
-          search("");
-          index(0);
         }}
       >
         {label ?? commands[value]} <ChevronDown />
       </button>
       {open && (
-        <div className="popover">
+        <div className={"popover" + (openUp ? " up" : "")}>
           <label>
             <Search />
             <input
               aria-label="연산 검색"
-              placeholder="연산 검색 또는 /명령"
+              placeholder="무엇을 할까요? 예) 인수분해, 기울기, /solve"
               value={q}
               onChange={(e) => {
                 search(e.target.value);
@@ -127,19 +178,19 @@ export function Command({
               onKeyDown={(e) => {
                 if (e.nativeEvent.isComposing) return;
                 if (e.key === "Escape") set(false);
-                if (e.key === "Enter" && options[i]) {
+                if (e.key === "Enter" && visibleOps[i]) {
                   e.preventDefault();
                   e.stopPropagation();
-                  choose(options[i]);
+                  choose(visibleOps[i]);
                 }
                 if (
                   ["ArrowDown", "ArrowUp"].includes(e.key) &&
-                  options.length
+                  visibleOps.length
                 ) {
                   e.preventDefault();
                   const next =
-                    (i + (e.key === "ArrowDown" ? 1 : -1) + options.length) %
-                    options.length;
+                    (i + (e.key === "ArrowDown" ? 1 : -1) + visibleOps.length) %
+                    visibleOps.length;
                   index(next);
                   root.current
                     ?.querySelectorAll(".option")
@@ -148,19 +199,41 @@ export function Command({
               }}
             />
           </label>
-          {options.map((op, n) => (
-            <button
-              type="button"
-              key={op}
-              className={"option " + (n === i ? "selected" : "")}
-              onMouseEnter={() => index(n)}
-              onClick={() => choose(op)}
-            >
-              {commands[op]} <small>/{op}</small>
-              {!label && op === value && <Check />}
-            </button>
-          ))}
-          {!options.length && <p>일치하는 연산이 없습니다.</p>}
+          {trimmed ? (
+            <>
+              {options.map((op) => renderOption(op))}
+              {!options.length && (
+                <p className="popover-section">일치하는 연산이 없습니다.</p>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="popover-section">자주 쓰는 연산</div>
+              {featuredCommands.map((op) => renderOption(op))}
+              <div className="popover-section">분야별 연산</div>
+              {extraGroups.map((group) => {
+                const isOpen = expanded === group.category;
+                return (
+                  <div key={group.category}>
+                    <button
+                      type="button"
+                      className="popover-group"
+                      aria-expanded={isOpen}
+                      onClick={() => {
+                        setExpanded(isOpen ? null : group.category);
+                        index(0);
+                      }}
+                    >
+                      {isOpen ? <ChevronDown /> : <ChevronRight />}
+                      {group.label}
+                      <small>{group.ops.length}</small>
+                    </button>
+                    {isOpen && group.ops.map((op) => renderOption(op))}
+                  </div>
+                );
+              })}
+            </>
+          )}
         </div>
       )}
     </fieldset>

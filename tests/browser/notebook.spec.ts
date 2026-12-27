@@ -108,7 +108,7 @@ test("약분 조건과 복사, 대입, 확대와 후속 셀 무효화", async ({
     "data-tex",
     "5",
   );
-  await c.getByText("그래프", { exact: true }).click();
+  await c.locator(".actions").getByText("그래프", { exact: true }).click();
   const plot = page.locator("article").nth(1);
   await run(plot);
   await expect(plot.locator(".chart circle")).toHaveCount(1);

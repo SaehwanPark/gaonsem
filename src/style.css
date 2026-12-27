@@ -488,35 +488,98 @@ kbd {
 .popover {
   background: white;
   position: absolute;
-  padding: 7px;
+  padding: 8px;
   top: calc(100% + 5px);
   left: 0;
   z-index: 6;
-  width: 235px;
+  width: min(380px, calc(100vw - 32px));
   box-shadow: 0 10px 32px #26375320;
   border: 1px solid var(--line);
   border-radius: 13px;
-  max-height: 310px;
+  max-height: min(420px, 65dvh);
   overflow: auto;
+}
+.popover.up {
+  top: auto;
+  bottom: calc(100% + 5px);
 }
 .popover label {
   position: sticky;
   top: -8px;
+  z-index: 1;
   background: white;
   padding: 7px 5px;
   border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
 }
 .popover input {
   border: none;
   box-shadow: none;
   padding: 6px;
+  flex: 1;
+}
+.popover-section {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 8px 8px 4px;
+}
+.popover-group {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 7px 8px;
+  font-size: 13px;
+  color: var(--muted);
+  border-top: 1px solid #f0f3f8;
+  border-radius: 6px;
+  margin-top: 2px;
+}
+.popover-group small {
+  margin-left: auto;
 }
 .option {
   width: 100%;
+  flex-direction: column;
+  align-items: stretch;
   justify-content: flex-start;
+  gap: 2px;
+  text-align: left;
+  padding: 7px 9px;
 }
-.option small {
+.option-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.option-title small {
   margin-left: auto;
+}
+.option-example {
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.suggestions {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  gap: 5px;
+}
+.suggestions button {
+  padding: 4px 10px;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  background: #f8faff;
+}
+.suggestions button[aria-pressed="true"] {
+  border-color: #b5c4f7;
+  background: var(--soft);
+  color: var(--blue);
 }
 .result {
   margin: 20px -24px -22px;
