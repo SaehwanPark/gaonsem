@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/SaehwanPark/gaonsem/actions/workflows/check.yml/badge.svg)](https://github.com/SaehwanPark/gaonsem/actions/workflows/check.yml)
 [![설명서](https://img.shields.io/badge/Docs-GitHub%20Pages-3157d7?style=flat&logo=githubpages&logoColor=white)](https://saehwanpark.github.io/gaonsem/)
-![Version](https://img.shields.io/badge/version-0.57.0-192340?style=flat)
+![Version](https://img.shields.io/badge/version-0.58.0-192340?style=flat)
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-7.0-3178C6?style=flat&logo=typescript&logoColor=white)
 ![React](https://img.shields.io/badge/React-19.3-61DAFB?style=flat&logo=react&logoColor=192340)
@@ -31,7 +31,7 @@ pnpm run dev
 
 출력된 로컬 주소를 엽니다. 첫 준비 때 jsDelivr에서 Pyodide용 SymPy와 mpmath 휠을 받아 잠금 파일의 SHA-256과 대조합니다. 이후 계산은 로컬 워커에서 실행합니다. 정적 호스팅용으로는 `pnpm run build` 후 `dist/` 전체를 HTTP로 제공하세요. `pnpm run preview`로 빌드 결과를 볼 수 있습니다.
 
-- **예제 모음**에서 과목별 문서를 열거나 계산 셀을 추가합니다. 빈 문서에서는 **모든 예제**를 누르거나 직접 수식을 입력합니다. 연산 버튼에서 한국어나 `/solve`로 검색하고 Shift+Enter로 실행합니다. 연립식은 한 줄에 하나씩 적습니다.
+- **예제 모음**에서 과목별 문서를 열거나 계산 셀을 추가합니다. 빈 문서에서는 **모든 예제**를 누르거나 직접 수식을 입력합니다. 연산 버튼에는 자주 쓰는 연산 10개와 전/후 예시가 먼저 보이며 분야별 목록이나 한국어·동의어·`/solve` 검색으로 전체 57개 연산을 찾을 수 있습니다. 입력 형태에 맞는 추천 연산 칩이 바로 표시되며 Shift+Enter로 실행합니다. 연립식은 한 줄에 하나씩 적습니다.
 - **가정**에는 `x>0, a!=0, n∈ℤ`처럼 쉼표로 구분해 적습니다. 대입은 `a=3, b=1`처럼 한 번에 적용합니다. 그래프의 관측점은 한 줄에 한 점씩 두 열로 붙여 넣습니다. 여러 열을 담은 CSV나 탭 구분 자료는 `/data`에서 미리 보고 분석에 쓸 열을 고릅니다.
 - **저장**은 `.gaonsem.json` 파일을 다운로드합니다. 열면 저장 당시 결과만 보이며 자동 실행하지 않습니다. 원문이나 가정을 바꾸면 영향을 받는 셀에 **재계산 필요**가 표시됩니다. 일괄 재계산 중 문제가 생기면 실패한 셀과 보류된 후속 셀을 확인하세요. 독립적인 계산은 계속됩니다.
 - 첫 실행과 취소 직후에는 계산기 초기화 시간이 필요합니다. 요청 한 건의 계산 한도는 45초입니다. 문서는 최대 200셀, 5 MiB까지 저장할 수 있습니다. 복사는 localhost 또는 HTTPS에서 사용할 수 있습니다.

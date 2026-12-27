@@ -3,6 +3,7 @@ import { SubexprPicker } from "./SubexprPicker";
 import { parameters } from "./options";
 import { optimizing } from "./model";
 import { Symbols } from "./Symbols";
+import { suggestCommands } from "./commandCatalog";
 import { lazy, Suspense, useRef, useState } from "react";
 import {
   ArrowUpRight,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 import {
   cell,
+  commands,
   type Cell,
   type Doc,
   type Graph,
@@ -55,17 +57,19 @@ type Props = {
 };
 export function analyze(c: Cell, doc?: Doc) {
   let latex = "",
-    all: string[] = [];
+    all: string[] = [],
+    es: ReturnType<typeof expressions> = [];
   try {
-    const es = expressions(c, doc);
+    es = expressions(c, doc);
     latex = es.map((e) => tex(e)).join(",\\quad ");
     all = symbols(c, es);
     prepare(c, doc);
-    return { latex, all };
+    return { latex, all, es };
   } catch (e) {
     return {
       latex,
       all,
+      es,
       error:
         e instanceof Diagnostic ? e : new Diagnostic("입력 형식을 확인하세요."),
     };
@@ -124,7 +128,21 @@ export function NotebookCell({
   const [assume, setAssume] = useState(!!s.assume);
   const source = useRef<HTMLTextAreaElement>(null);
   const last = useRef("");
-  const { latex, all, error } = analyze(c, doc);
+  const { latex, all, es, error } = analyze(c, doc);
+  const suggestions = suggestCommands({
+    source: c.source,
+    op: s.op,
+    exprs: es,
+    vars: all,
+    table: s.table,
+  });
+  const selectOp = (op: Op) =>
+    change({
+      op,
+      options: op === s.op ? s.options : {},
+      vars: [],
+      system: op === "complex" ? "complex" : op === "data" ? "real" : s.system,
+    });
   if (latex) last.current = latex;
   const selected = s.vars.length
     ? s.vars
@@ -527,22 +545,22 @@ export function NotebookCell({
             />
           )}
           <div className="controls line">
-            <Command
-              value={s.op}
-              select={(op) =>
-                change({
-                  op,
-                  options: op === s.op ? s.options : {},
-                  vars: [],
-                  system:
-                    op === "complex"
-                      ? "complex"
-                      : op === "data"
-                        ? "real"
-                        : s.system,
-                })
-              }
-            />
+            <Command value={s.op} select={selectOp} />
+            {suggestions.ops.length > 0 && (
+              <fieldset className="line suggestions" aria-label="추천 연산">
+                <small>추천</small>
+                {suggestions.ops.map((op) => (
+                  <button
+                    type="button"
+                    key={op}
+                    aria-pressed={s.op === op}
+                    onClick={() => selectOp(op)}
+                  >
+                    {commands[op]}
+                  </button>
+                ))}
+              </fieldset>
+            )}
             {all.length > 0 &&
               ["exact", "simplify", "plot", "numeric", "substitute"].includes(
                 s.op,
